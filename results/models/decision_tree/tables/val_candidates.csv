@@ -1,0 +1,7 @@
+rank,candidate_idx,max_depth,min_samples_leaf,weight_mode,val_macro_f1,val_weighted_f1,val_ovr_pr_auc,val_benign_fpr_pct,val_mlogloss,fit_time_sec
+1,1,14,3,sqrt_balanced,0.6316,0.98372,0.622319,0.0392,0.062447,37.77
+2,2,22,3,none,0.607874,0.983535,0.54021,0.0031,0.123366,36.721
+3,4,None,5,none,0.603374,0.982306,0.559324,0.0052,0.158111,36.529
+4,0,14,3,none,0.600446,0.983832,0.591963,0.0067,0.060185,47.366
+5,3,22,3,sqrt_balanced,0.595698,0.982094,0.532087,0.0119,0.147789,39.107
+6,5,None,5,sqrt_balanced,0.579522,0.981559,0.549698,0.0186,0.155303,38.719

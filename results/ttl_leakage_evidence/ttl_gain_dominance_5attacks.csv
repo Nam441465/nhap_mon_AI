@@ -1,0 +1,6 @@
+Attack,MIN_TTL_Gain_Pct,MAX_TTL_Gain_Pct,Combined_TTL_Gain_Pct,v3_IAT_Gain_Pct,PaperRatio_F1_WithTTL,PaperRatio_FP_WithTTL,PaperRatio_FN_WithTTL,Full478k_F1_WithTTL,Full478k_FP_WithTTL,Top3_Features
+DoS,38.28,54.16,92.45,0.22,0.9996,0,1,0.9855,38,"MAX_TTL (54.2%), MIN_TTL (38.3%), MIN_IP_PKT_LEN (5.8%)"
+Exploits,46.53,38.71,85.23,0.17,0.9999,0,2,0.9994,10,"MIN_TTL (46.5%), MAX_TTL (38.7%), MIN_IP_PKT_LEN (12.9%)"
+Backdoor,17.74,68.36,86.09,0.16,0.9995,0,1,0.9966,6,"MAX_TTL (68.4%), MIN_TTL (17.7%), MIN_IP_PKT_LEN (10.9%)"
+Analysis,18.1,26.54,44.65,0.03,0.9982,0,1,0.9596,22,"SHORTEST_FLOW_PKT (54.6%), MAX_TTL (26.5%), MIN_TTL (18.1%)"
+Reconnaissance,36.03,55.45,91.49,0.15,1.0,0,0,0.9988,9,"MAX_TTL (55.5%), MIN_TTL (36.0%), MIN_IP_PKT_LEN (7.1%)"

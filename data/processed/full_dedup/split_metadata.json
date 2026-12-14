@@ -1,0 +1,226 @@
+{
+  "package": "full_dedup",
+  "dataset": "NF-UNSW-NB15-v3",
+  "total_rows": 2139422,
+  "n_features": 47,
+  "feature_columns": [
+    "L4_SRC_PORT",
+    "L4_DST_PORT",
+    "PROTOCOL",
+    "L7_PROTO",
+    "IN_BYTES",
+    "IN_PKTS",
+    "OUT_BYTES",
+    "OUT_PKTS",
+    "TCP_FLAGS",
+    "CLIENT_TCP_FLAGS",
+    "SERVER_TCP_FLAGS",
+    "FLOW_DURATION_MILLISECONDS",
+    "DURATION_IN",
+    "DURATION_OUT",
+    "LONGEST_FLOW_PKT",
+    "SHORTEST_FLOW_PKT",
+    "MIN_IP_PKT_LEN",
+    "MAX_IP_PKT_LEN",
+    "SRC_TO_DST_SECOND_BYTES",
+    "DST_TO_SRC_SECOND_BYTES",
+    "RETRANSMITTED_IN_BYTES",
+    "RETRANSMITTED_IN_PKTS",
+    "RETRANSMITTED_OUT_BYTES",
+    "RETRANSMITTED_OUT_PKTS",
+    "SRC_TO_DST_AVG_THROUGHPUT",
+    "DST_TO_SRC_AVG_THROUGHPUT",
+    "NUM_PKTS_UP_TO_128_BYTES",
+    "NUM_PKTS_128_TO_256_BYTES",
+    "NUM_PKTS_256_TO_512_BYTES",
+    "NUM_PKTS_512_TO_1024_BYTES",
+    "NUM_PKTS_1024_TO_1514_BYTES",
+    "TCP_WIN_MAX_IN",
+    "TCP_WIN_MAX_OUT",
+    "ICMP_TYPE",
+    "ICMP_IPV4_TYPE",
+    "DNS_QUERY_ID",
+    "DNS_QUERY_TYPE",
+    "DNS_TTL_ANSWER",
+    "FTP_COMMAND_RET_CODE",
+    "SRC_TO_DST_IAT_MIN",
+    "SRC_TO_DST_IAT_MAX",
+    "SRC_TO_DST_IAT_AVG",
+    "SRC_TO_DST_IAT_STDDEV",
+    "DST_TO_SRC_IAT_MIN",
+    "DST_TO_SRC_IAT_MAX",
+    "DST_TO_SRC_IAT_AVG",
+    "DST_TO_SRC_IAT_STDDEV"
+  ],
+  "dropped_columns": [
+    "IPV4_SRC_ADDR",
+    "IPV4_DST_ADDR",
+    "FLOW_START_MILLISECONDS",
+    "FLOW_END_MILLISECONDS",
+    "MIN_TTL",
+    "MAX_TTL"
+  ],
+  "label_columns": [
+    "Label",
+    "Attack"
+  ],
+  "target_attacks": [
+    "DoS",
+    "Exploits",
+    "Backdoor",
+    "Analysis",
+    "Reconnaissance"
+  ],
+  "random_state": 10,
+  "overlap_check": {
+    "train_val_hash_overlap": 0,
+    "train_test_hash_overlap": 0,
+    "val_test_hash_overlap": 0
+  },
+  "splits": {
+    "train": {
+      "n_rows": 1455832,
+      "pct": 68.0479,
+      "attack_counts": {
+        "Benign": 1377600,
+        "Exploits": 29018,
+        "Fuzzers": 22486,
+        "Reconnaissance": 11483,
+        "Generic": 5483,
+        "DoS": 4049,
+        "Backdoor": 3154,
+        "Shellcode": 1617,
+        "Analysis": 834,
+        "Worms": 108
+      }
+    },
+    "val": {
+      "n_rows": 205077,
+      "pct": 9.5856,
+      "attack_counts": {
+        "Benign": 194057,
+        "Exploits": 4089,
+        "Fuzzers": 3164,
+        "Reconnaissance": 1619,
+        "Generic": 774,
+        "DoS": 572,
+        "Backdoor": 442,
+        "Shellcode": 227,
+        "Analysis": 118,
+        "Worms": 15
+      }
+    },
+    "heldout_test": {
+      "n_rows": 478513,
+      "pct": 22.3665,
+      "attack_counts": {
+        "Benign": 452801,
+        "Exploits": 9544,
+        "Fuzzers": 7394,
+        "Reconnaissance": 3776,
+        "Generic": 1806,
+        "DoS": 1324,
+        "Backdoor": 1025,
+        "Shellcode": 534,
+        "Analysis": 274,
+        "Worms": 35
+      }
+    }
+  },
+  "deduplicated": true,
+  "benign_subsampled": false,
+  "zero_duration_fix": {
+    "n_zero_duration_rows": 122493,
+    "n_nonfinite_rows_before_fix": 122493,
+    "n_nonfinite_explained_by_dur0": 122493,
+    "n_nonfinite_other": 0,
+    "affected_by_class": {
+      "Benign": {
+        "affected_rows": 86704,
+        "total_raw_rows": 2237731,
+        "affected_pct": 3.87
+      },
+      "Exploits": {
+        "affected_rows": 3932,
+        "total_raw_rows": 42748,
+        "affected_pct": 9.2
+      },
+      "Fuzzers": {
+        "affected_rows": 8228,
+        "total_raw_rows": 33816,
+        "affected_pct": 24.33
+      },
+      "Generic": {
+        "affected_rows": 14891,
+        "total_raw_rows": 19651,
+        "affected_pct": 75.78
+      },
+      "Reconnaissance": {
+        "affected_rows": 5783,
+        "total_raw_rows": 17074,
+        "affected_pct": 33.87
+      },
+      "DoS": {
+        "affected_rows": 930,
+        "total_raw_rows": 5980,
+        "affected_pct": 15.55
+      },
+      "Backdoor": {
+        "affected_rows": 1208,
+        "total_raw_rows": 4659,
+        "affected_pct": 25.93
+      },
+      "Shellcode": {
+        "affected_rows": 795,
+        "total_raw_rows": 2381,
+        "affected_pct": 33.39
+      },
+      "Analysis": {
+        "affected_rows": 0,
+        "total_raw_rows": 1226,
+        "affected_pct": 0.0
+      },
+      "Worms": {
+        "affected_rows": 22,
+        "total_raw_rows": 158,
+        "affected_pct": 13.92
+      }
+    }
+  },
+  "ip_audit": {
+    "IPV4_SRC_ADDR": {
+      "total_unique": 40,
+      "benign_unique": 36,
+      "attack_unique": 4,
+      "overlap_unique": 0
+    },
+    "IPV4_DST_ADDR": {
+      "total_unique": 40,
+      "benign_unique": 35,
+      "attack_unique": 10,
+      "overlap_unique": 5
+    }
+  },
+  "timestamp_audit": {
+    "min_start_ms": 1421927376907,
+    "max_end_ms": 1424262565011,
+    "capture_dates_utc": {
+      "2015-01-22": 1095574,
+      "2015-01-23": 39778,
+      "2015-02-18": 1230072
+    }
+  },
+  "ttl_audit": {
+    "benign_min_ttl_31_pct": 98.54,
+    "attack_min_ttl_62_254_255_pct": 99.85,
+    "benign_min_ttl_62_254_255_rows": 6
+  },
+  "binary_conflict_vectors": 0,
+  "binary_conflict_vectors_removed": 2,
+  "binary_conflict_rows_removed": 4,
+  "group_split_info": {
+    "singleton_rows": 2138038,
+    "shared_multi_attack_rows": 1384,
+    "shared_multi_attack_unique_vectors": 641
+  }
+}

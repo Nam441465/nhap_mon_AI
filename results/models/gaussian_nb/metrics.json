@@ -1,0 +1,113 @@
+{
+  "model": "GaussianNB_10Class",
+  "model_key": "gaussian_nb",
+  "dataset": "NF-UNSW-NB15-v3_full_dedup",
+  "n_classes": 10,
+  "class_names": [
+    "Benign",
+    "Exploits",
+    "Fuzzers",
+    "Reconnaissance",
+    "Generic",
+    "DoS",
+    "Backdoor",
+    "Shellcode",
+    "Analysis",
+    "Worms"
+  ],
+  "n_features": 47,
+  "best_params": {
+    "var_smoothing": 1e-06,
+    "scaler": "StandardScaler(fit on train only)"
+  },
+  "val_multipliers": [
+    1.0,
+    2.45,
+    1.15,
+    0.55,
+    0.4,
+    0.55,
+    0.4,
+    0.4,
+    0.4,
+    0.4
+  ],
+  "val_summary_default": {
+    "accuracy": 0.6348786065721655,
+    "macro_f1_10class": 0.15562739401090628,
+    "weighted_f1_10class": 0.7573174010919538,
+    "macro_f1_5targets": 0.07692611018918732,
+    "macro_precision_10class": 0.18975843593997208,
+    "macro_recall_10class": 0.34465155607231956,
+    "macro_ovr_pr_auc": 0.13929699903550113,
+    "benign_fpr_pct": 33.803,
+    "benign_false_alarms": 65597
+  },
+  "val_summary_tuned": {
+    "accuracy": 0.6389112382178401,
+    "macro_f1_10class": 0.1587168345618224,
+    "weighted_f1_10class": 0.7599753264465128,
+    "macro_f1_5targets": 0.07821473250362629,
+    "macro_precision_10class": 0.19664370029906625,
+    "macro_recall_10class": 0.3504837793197427,
+    "macro_ovr_pr_auc": 0.13929699903550113,
+    "benign_fpr_pct": 33.4793,
+    "benign_false_alarms": 64969
+  },
+  "test_summary_default": {
+    "accuracy": 0.6357716509269341,
+    "macro_f1_10class": 0.1586888283194997,
+    "weighted_f1_10class": 0.7577060584265287,
+    "macro_f1_5targets": 0.07892068124252923,
+    "macro_precision_10class": 0.18592115283794777,
+    "macro_recall_10class": 0.3407336678964824,
+    "macro_ovr_pr_auc": 0.1415176412944406,
+    "benign_fpr_pct": 33.7464,
+    "benign_false_alarms": 152804
+  },
+  "test_summary_tuned": {
+    "accuracy": 0.6396900397690345,
+    "macro_f1_10class": 0.16095948052329578,
+    "weighted_f1_10class": 0.7602468043014291,
+    "macro_f1_5targets": 0.07889296746558525,
+    "macro_precision_10class": 0.19114810430112303,
+    "macro_recall_10class": 0.34576770913116467,
+    "macro_ovr_pr_auc": 0.1415176412944406,
+    "benign_fpr_pct": 33.4319,
+    "benign_false_alarms": 151380
+  },
+  "derived_binary_benign_vs_attack": {
+    "default_05": {
+      "accuracy": 0.6802134947221915,
+      "precision": 0.14340533757590695,
+      "recall": 0.995605164903547,
+      "f1": 0.25070022524728236,
+      "TP": 25599,
+      "FP": 152909,
+      "FN": 113,
+      "TN": 299892,
+      "pr_auc": 0.4777633785709147
+    },
+    "val_tuned": {
+      "accuracy": 0.7020039162990347,
+      "precision": 0.15220224598739535,
+      "recall": 0.9946717485998755,
+      "f1": 0.2640068130790472,
+      "TP": 25575,
+      "FP": 142458,
+      "FN": 137,
+      "TN": 310343,
+      "pr_auc": 0.4777633785709147,
+      "val_threshold": 0.995
+    }
+  },
+  "timing": {
+    "scale_time_sec": 1.523,
+    "best_fit_time_sec": 1.249,
+    "total_search_time_sec": 4.787,
+    "test_predict_time_ms": 2218.73,
+    "test_throughput_flows_per_sec": 215670.0,
+    "total_script_time_sec": 30.232
+  },
+  "model_size_kb": 8.63
+}

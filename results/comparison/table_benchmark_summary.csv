@@ -1,0 +1,7 @@
+Model_Key,Model,Family,Accuracy,Default_Macro_F1,Tuned_Macro_F1,Default_5Target_F1,Tuned_5Target_F1,Weighted_F1,Macro_OvR_PR_AUC,Benign_FPR_Pct,Benign_False_Alarms,Derived_Binary_F1,Test_Pred_ms,Throughput_Flows_s,Model_Size_KB
+gaussian_nb,Gaussian Naive Bayes,Probabilistic Baseline,0.6397,0.1587,0.161,0.0789,0.0789,0.7602,0.1415,33.4319,151380,0.264,2218.7,215670.0,8.63
+decision_tree,Decision Tree (Single),Single-Tree Baseline,0.9845,0.6455,0.6508,0.5134,0.5122,0.9841,0.6347,0.0205,93,0.9978,56.0,8547223.5,141.91
+logreg,Logistic Regression,Linear Baseline,0.9708,0.406,0.421,0.3077,0.3277,0.9723,0.3723,0.301,1363,0.9741,703.9,679805.9,5.52
+mlp,MLP Neural Network,Neural Tabular Baseline,0.9818,0.5254,0.5731,0.3727,0.4531,0.9816,0.5805,0.0117,53,0.9975,1376.7,347576.2,171.59
+rf,Random Forest (150 trees),Bagging Ensemble,0.9854,0.6716,0.6643,0.5468,0.5434,0.9853,0.7067,0.0086,39,0.9994,2221.4,215405.4,67370.12
+xgboost,XGBoost (10-Class),Gradient Boosting (Main),0.986,0.6684,0.6702,0.5535,0.5534,0.9857,0.7019,0.004,18,0.9995,2133.3,224307.2,9653.41
