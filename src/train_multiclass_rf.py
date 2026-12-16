@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 train_multiclass_rf.py
-10-Class Random Forest baseline on 100% of `data/processed/full_dedup/`
+10-Class Random Forest main model on 100% of `data/processed/full_dedup/`
 (1,455,832 train / 205,077 val / 478,513 held-out test; 47 clean behavioral features;
 0.00% exact-vector overlap).
 
@@ -116,7 +116,6 @@ def run_multiclass_rf(
             "min_samples_leaf": int(cfg["min_samples_leaf"]),
             "weight_mode": str(cfg["weight_mode"]),
             "val_macro_f1": round(val_sum["macro_f1_10class"], 6),
-            "val_target5_f1": round(val_sum["macro_f1_5targets"], 6),
             "val_weighted_f1": round(val_sum["weighted_f1_10class"], 6),
             "val_ovr_pr_auc": round(val_sum["macro_ovr_pr_auc"], 6),
             "val_benign_fpr_pct": val_sum["benign_fpr_pct"],
@@ -127,14 +126,13 @@ def run_multiclass_rf(
         print(
             f"  [Val cand {idx:02d}/{len(RF_MC_CANDIDATES)-1:02d}] depth={str(row['max_depth']):>4s} "
             f"msl={row['min_samples_leaf']} w={row['weight_mode']:13s} | "
-            f"macro_f1={row['val_macro_f1']:.4f} target5={row['val_target5_f1']:.4f} "
-            f"pr_auc={row['val_ovr_pr_auc']:.4f} benign_fpr={row['val_benign_fpr_pct']:.4f}% ({fit_sec:.1f}s)",
+            f"macro_f1={row['val_macro_f1']:.4f} pr_auc={row['val_ovr_pr_auc']:.4f} "
+            f"benign_fpr={row['val_benign_fpr_pct']:.4f}% ({fit_sec:.1f}s)",
             flush=True,
         )
 
         key = (
             val_sum["macro_f1_10class"],
-            val_sum["macro_f1_5targets"],
             val_sum["weighted_f1_10class"],
             -val_mloss,
             -idx,
@@ -153,8 +151,8 @@ def run_multiclass_rf(
     assert best_model is not None and best_cfg is not None and best_proba_val is not None
 
     df_cands = pd.DataFrame(cand_rows).sort_values(
-        ["val_macro_f1", "val_target5_f1", "val_weighted_f1", "candidate_idx"],
-        ascending=[False, False, False, True],
+        ["val_macro_f1", "val_weighted_f1", "candidate_idx"],
+        ascending=[False, False, True],
     ).reset_index(drop=True)
     df_cands.insert(0, "rank", np.arange(1, len(df_cands) + 1))
     df_cands.to_csv(tables_dir / "val_candidates.csv", index=False)
@@ -162,7 +160,7 @@ def run_multiclass_rf(
     del X_train, weights_cache
     trim_memory()
 
-    # Val-tuned multipliers (identical protocol to M3 XGBoost & LogReg)
+    # Val-tuned multipliers (identical protocol across all 6 models)
     multipliers, val_def_f1, val_tun_f1 = tune_class_multipliers_on_val(y_val, best_proba_val)
     val_sum_def, _, _ = evaluate_multiclass_predictions(y_val, best_proba_val, class_names=class_names)
     val_sum_tun, _, _ = evaluate_multiclass_predictions(
@@ -253,19 +251,19 @@ def run_multiclass_rf(
         encoding="utf-8",
     )
 
-    # Read-only comparison markdown against LogReg & M3 XGBoost
+    # Read-only comparison markdown against LogReg & XGBoost
     xgb_m_path = RESULTS_MULTICLASS_XGB_DIR / "metrics.json"
     xgb_rep_path = RESULTS_MULTICLASS_XGB_DIR / "tables" / "classification_report_test_tuned.csv"
     lr_m_path = RESULTS_LOGREG_DIR / "metrics.json"
     lr_rep_path = RESULTS_LOGREG_DIR / "tables" / "classification_report_test_tuned.csv"
 
     lines = [
-        "# Baseline Đa lớp 10 Lớp: Random Forest vs Logistic Regression vs M3 XGBoost (NF-UNSW-NB15-v3 Full-Dedup)",
+        "# So sánh Mô hình chính 10 Lớp: Random Forest vs XGBoost & Logistic Regression (NF-UNSW-NB15-v3 Full-Dedup)",
         "",
         f"- **Cấu hình RF thắng (chọn trên Val):** `n_estimators={n_estimators}`, `max_depth={best_cfg['max_depth']}`, `min_samples_leaf={best_cfg['min_samples_leaf']}`, `max_features='sqrt'`, `weight_mode={best_cfg['weight_mode']}` (`fit={best_cfg['fit_time_sec']:.1f}s`).",
         f"- **Held-out Test (`478,513` luồng):**",
-        f"  - Default argmax: `Macro F1 = {test_sum_def['macro_f1_10class']:.4f}`, `5-Target F1 = {test_sum_def['macro_f1_5targets']:.4f}`, `Accuracy = {test_sum_def['accuracy']:.4f}`, `OvR PR-AUC = {test_sum_def['macro_ovr_pr_auc']:.4f}`, `Benign FPR = {test_sum_def['benign_fpr_pct']:.4f}%` ({test_sum_def['benign_false_alarms']} FP).",
-        f"  - Val-Tuned Multipliers: `Macro F1 = {test_sum_tun['macro_f1_10class']:.4f}`, `5-Target F1 = {test_sum_tun['macro_f1_5targets']:.4f}`, `Accuracy = {test_sum_tun['accuracy']:.4f}`, `Benign FPR = {test_sum_tun['benign_fpr_pct']:.4f}%` ({test_sum_tun['benign_false_alarms']} FP).",
+        f"  - Default argmax: `Macro F1 = {test_sum_def['macro_f1_10class']:.4f}`, `Accuracy = {test_sum_def['accuracy']:.4f}`, `OvR PR-AUC = {test_sum_def['macro_ovr_pr_auc']:.4f}`, `Benign FPR = {test_sum_def['benign_fpr_pct']:.4f}%` ({test_sum_def['benign_false_alarms']} FP).",
+        f"  - Val-Tuned Multipliers: `Macro F1 = {test_sum_tun['macro_f1_10class']:.4f}`, `Accuracy = {test_sum_tun['accuracy']:.4f}`, `OvR PR-AUC = {test_sum_tun['macro_ovr_pr_auc']:.4f}`, `Benign FPR = {test_sum_tun['benign_fpr_pct']:.4f}%` ({test_sum_tun['benign_false_alarms']} FP).",
         f"  - Nhị phân suy ra (`1 - P(Benign)`): `F1(0.50) = {derived_bin['default_05']['f1']:.4f}`, `F1(Val th={derived_bin['val_tuned']['val_threshold']}) = {derived_bin['val_tuned']['f1']:.4f}` (`PR-AUC = {derived_bin['val_tuned']['pr_auc']:.4f}`).",
         f"  - Vận hành: `test_pred = {test_pred_ms:.1f} ms` (`{test_throughput:,.1f}` luồng/s), `model.joblib = {model_size_kb:.2f} KB` (`{model_size_kb/1024:.2f} MB`).",
     ]
@@ -282,11 +280,10 @@ def run_multiclass_rf(
             "",
             "## Đối sánh 3 mô hình 10 lớp trên Held-out Test (Val-Tuned)",
             "",
-            "| Chỉ số | Logistic Regression | Random Forest (10 lớp) | M3 XGBoost (10 lớp) | Δ (XGB − RF) |",
+            "| Chỉ số | Logistic Regression | Random Forest (10 lớp) | XGBoost (10 lớp) | Δ (XGB − RF) |",
             "|---|---:|---:|---:|---:|",
             f"| Accuracy (10 lớp) | {lt['accuracy']:.4f} | {test_sum_tun['accuracy']:.4f} | {xt['accuracy']:.4f} | {xt['accuracy'] - test_sum_tun['accuracy']:+.4f} |",
             f"| **Macro F1 (10 lớp)** | {lt['macro_f1_10class']:.4f} | {test_sum_tun['macro_f1_10class']:.4f} | **{xt['macro_f1_10class']:.4f}** | **{xt['macro_f1_10class'] - test_sum_tun['macro_f1_10class']:+.4f}** |",
-            f"| **5-Target Macro F1** | {lt['macro_f1_5targets']:.4f} | {test_sum_tun['macro_f1_5targets']:.4f} | **{xt['macro_f1_5targets']:.4f}** | **{xt['macro_f1_5targets'] - test_sum_tun['macro_f1_5targets']:+.4f}** |",
             f"| Weighted F1 | {lt['weighted_f1_10class']:.4f} | {test_sum_tun['weighted_f1_10class']:.4f} | {xt['weighted_f1_10class']:.4f} | {xt['weighted_f1_10class'] - test_sum_tun['weighted_f1_10class']:+.4f} |",
             f"| Macro OvR PR-AUC | {lt['macro_ovr_pr_auc']:.4f} | {test_sum_tun['macro_ovr_pr_auc']:.4f} | {xt['macro_ovr_pr_auc']:.4f} | {xt['macro_ovr_pr_auc'] - test_sum_tun['macro_ovr_pr_auc']:+.4f} |",
             f"| Benign FPR (%) | {lt['benign_fpr_pct']:.4f}% ({lt['benign_false_alarms']}) | {test_sum_tun['benign_fpr_pct']:.4f}% ({test_sum_tun['benign_false_alarms']}) | {xt['benign_fpr_pct']:.4f}% ({xt['benign_false_alarms']}) | {xt['benign_fpr_pct'] - test_sum_tun['benign_fpr_pct']:+.4f}% |",
@@ -302,7 +299,7 @@ def run_multiclass_rf(
                 "",
                 "## F1 từng lớp trên Held-out Test (Val-Tuned)",
                 "",
-                "| Lớp | Support | LogReg | RF 10 lớp | M3 XGBoost | Δ (XGB − RF) |",
+                "| Lớp | Support | LogReg | RF 10 lớp | XGBoost | Δ (XGB − RF) |",
                 "|---|---:|---:|---:|---:|---:|",
             ])
             for _, r in df_rep_tun.iterrows():

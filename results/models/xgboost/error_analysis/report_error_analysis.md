@@ -12,15 +12,15 @@
 
 ## 2. Top nhầm lẫn của Mô hình 10 Lớp trên Tập Test (Val-Tuned Multipliers)
 
-Tập trung 5 lớp target bài báo (bảng đầy đủ lưu tại `table_top_confusions.csv`):
+Thống kê 3 lớp nhầm lẫn nhiều nhất cho từng lớp (bảng đầy đủ lưu tại `table_top_confusions.csv`):
 
 | True Class | Support | Top-1 Nhầm sang | Số lượng (% Support) | Top-2 Nhầm sang | Số lượng (% Support) | Top-3 Nhầm sang | Số lượng (% Support) |
 |---|---:|---|---:|---|---:|---|---:|
-| `DoS` *(Target)* | 1,324 | `Exploits` | 455 (34.37%) | `Fuzzers` | 263 (19.86%) | `Reconnaissance` | 71 (5.36%) |
-| `Backdoor` *(Target)* | 1,025 | `Fuzzers` | 280 (27.32%) | `Exploits` | 279 (27.22%) | `Reconnaissance` | 86 (8.39%) |
-| `Analysis` *(Target)* | 274 | `Exploits` | 83 (30.29%) | `Fuzzers` | 7 (2.55%) | `DoS` | 5 (1.82%) |
-| `Exploits` *(Target)* | 9,544 | `Fuzzers` | 1,360 (14.25%) | `Reconnaissance` | 400 (4.19%) | `Analysis` | 172 (1.80%) |
-| `Reconnaissance` *(Target)* | 3,776 | `Fuzzers` | 660 (17.48%) | `Exploits` | 349 (9.24%) | `Analysis` | 60 (1.59%) |
+| `DoS` | 1,324 | `Exploits` | 455 (34.37%) | `Fuzzers` | 263 (19.86%) | `Reconnaissance` | 71 (5.36%) |
+| `Backdoor` | 1,025 | `Fuzzers` | 280 (27.32%) | `Exploits` | 279 (27.22%) | `Reconnaissance` | 86 (8.39%) |
+| `Analysis` | 274 | `Exploits` | 83 (30.29%) | `Fuzzers` | 7 (2.55%) | `DoS` | 5 (1.82%) |
+| `Exploits` | 9,544 | `Fuzzers` | 1,360 (14.25%) | `Reconnaissance` | 400 (4.19%) | `Analysis` | 172 (1.80%) |
+| `Reconnaissance` | 3,776 | `Fuzzers` | 660 (17.48%) | `Exploits` | 349 (9.24%) | `Analysis` | 60 (1.59%) |
 | `Fuzzers` | 7,394 | `Exploits` | 321 (4.34%) | `Backdoor` | 145 (1.96%) | `Reconnaissance` | 109 (1.47%) |
 | `Generic` | 1,806 | `Fuzzers` | 207 (11.46%) | `Exploits` | 187 (10.35%) | `Reconnaissance` | 52 (2.88%) |
 | `Shellcode` | 534 | `Fuzzers` | 85 (15.92%) | `Exploits` | 54 (10.11%) | `Reconnaissance` | 32 (5.99%) |
@@ -64,14 +64,14 @@ Tập trung 5 lớp target bài báo (bảng đầy đủ lưu tại `table_top_
 | Class | Support | Unavoidable Errors | Max Recall Upper Bound | Actual Recall (XGB 10-Class) | Actual F1 | Gap (Upper - Actual Recall) |
 |---|---:|---:|---:|---:|---:|---:|
 | `Benign` | 452,801 | 0 | 1.0000 | 1.0000 | **1.0000** | **0.0000** |
-| `Exploits` *(Target)* | 9,544 | 0 | 1.0000 | 0.7534 | **0.7780** | **0.2466** |
+| `Exploits` | 9,544 | 0 | 1.0000 | 0.7534 | **0.7780** | **0.2466** |
 | `Fuzzers` | 7,394 | 33 | 0.9955 | 0.9003 | **0.7872** | **0.0952** |
-| `Reconnaissance` *(Target)* | 3,776 | 26 | 0.9931 | 0.6965 | **0.7346** | **0.2966** |
+| `Reconnaissance` | 3,776 | 26 | 0.9931 | 0.6965 | **0.7346** | **0.2966** |
 | `Generic` | 1,806 | 42 | 0.9767 | 0.7043 | **0.7608** | **0.2724** |
-| `DoS` *(Target)* | 1,324 | 4 | 0.9970 | 0.3663 | **0.4556** | **0.6307** |
-| `Backdoor` *(Target)* | 1,025 | 54 | 0.9473 | 0.2732 | **0.3498** | **0.6741** |
+| `DoS` | 1,324 | 4 | 0.9970 | 0.3663 | **0.4556** | **0.6307** |
+| `Backdoor` | 1,025 | 54 | 0.9473 | 0.2732 | **0.3498** | **0.6741** |
 | `Shellcode` | 534 | 5 | 0.9906 | 0.6086 | **0.6828** | **0.3820** |
-| `Analysis` *(Target)* | 274 | 0 | 1.0000 | 0.6423 | **0.4490** | **0.3577** |
+| `Analysis` | 274 | 0 | 1.0000 | 0.6423 | **0.4490** | **0.3577** |
 | `Worms` | 35 | 0 | 1.0000 | 0.7143 | **0.7042** | **0.2857** |
 
 ## 5. Kết luận rút ra từ số liệu thực nghiệm

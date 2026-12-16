@@ -58,10 +58,8 @@ from pipeline_utils import (  # noqa: E402
     FINE_THRESHOLDS,
     FULL_DEDUP_DIR,
     MULTICLASS_NAMES,
-    MULTICLASS_TO_ID,
     RANDOM_STATE,
     RESULTS_MULTICLASS_XGB_DIR,
-    TARGET_ATTACKS,
     evaluate_binary_predictions,
     json_serializer,
     load_multiclass_splits,
@@ -79,8 +77,6 @@ IAT_FEATURES = {
     "DST_TO_SRC_IAT_AVG",
     "DST_TO_SRC_IAT_STDDEV",
 }
-
-TARGET_ATTACK_IDS = [MULTICLASS_TO_ID[a] for a in TARGET_ATTACKS]
 
 XGB_MC_MAX_DEPTH_GRID = [6, 8, 10]
 XGB_MC_MIN_CHILD_WEIGHT_GRID = [1, 5]
@@ -213,7 +209,6 @@ def run_multiclass_cv(
         t0 = time.perf_counter()
         fold_macro_f1s: list[float] = []
         fold_weighted_f1s: list[float] = []
-        fold_target5_f1s: list[float] = []
         fold_mlogloss: list[float] = []
         fold_best_iters: list[int] = []
 
@@ -244,12 +239,10 @@ def run_multiclass_cv(
             per_cls_f1 = f1_score(y_train[va_idx], y_pred_va, labels=labels_all, average=None, zero_division=0)
             macro_f1 = float(np.mean(per_cls_f1))
             weighted_f1 = float(f1_score(y_train[va_idx], y_pred_va, average="weighted", zero_division=0))
-            target5_f1 = float(np.mean([per_cls_f1[tid] for tid in TARGET_ATTACK_IDS]))
             mloss = float(log_loss(y_train[va_idx], prob_va, labels=labels_all))
 
             fold_macro_f1s.append(macro_f1)
             fold_weighted_f1s.append(weighted_f1)
-            fold_target5_f1s.append(target5_f1)
             fold_mlogloss.append(mloss)
             fold_best_iters.append(best_iter)
 
@@ -265,7 +258,6 @@ def run_multiclass_cv(
             "cv_folds": int(cv),
             "mean_cv_macro_f1": round(float(np.mean(fold_macro_f1s)), 6),
             "std_cv_macro_f1": round(float(np.std(fold_macro_f1s)), 6),
-            "mean_cv_target5_f1": round(float(np.mean(fold_target5_f1s)), 6),
             "mean_cv_weighted_f1": round(float(np.mean(fold_weighted_f1s)), 6),
             "mean_cv_mlogloss": round(float(np.mean(fold_mlogloss)), 6),
             "mean_best_iter": mean_best_iter,
@@ -273,7 +265,6 @@ def run_multiclass_cv(
         }
         for fi in range(cv):
             row[f"split{fi}_macro_f1"] = round(fold_macro_f1s[fi], 6)
-            row[f"split{fi}_target5_f1"] = round(fold_target5_f1s[fi], 6)
             row[f"split{fi}_mlogloss"] = round(fold_mlogloss[fi], 6)
             row[f"split{fi}_best_iter"] = int(fold_best_iters[fi])
 
@@ -285,14 +276,14 @@ def run_multiclass_cv(
         print(
             f"  [CV cand {cidx:02d}/{len(param_grid)-1:02d}] depth={cfg['max_depth']:2d} "
             f"mcw={cfg['min_child_weight']} w={cfg['weight_mode']:13s} | "
-            f"macro_f1={row['mean_cv_macro_f1']:.4f} target5_f1={row['mean_cv_target5_f1']:.4f} "
+            f"macro_f1={row['mean_cv_macro_f1']:.4f} "
             f"mlogloss={row['mean_cv_mlogloss']:.4f} iter={mean_best_iter} ({row['cv_fit_time_sec']:.1f}s)",
             flush=True,
         )
 
     df_cv = pd.DataFrame(rows).sort_values(
-        ["mean_cv_macro_f1", "mean_cv_target5_f1", "mean_cv_weighted_f1", "candidate_idx"],
-        ascending=[False, False, False, True],
+        ["mean_cv_macro_f1", "mean_cv_weighted_f1", "candidate_idx"],
+        ascending=[False, False, True],
     ).reset_index(drop=True)
     df_cv.insert(0, "rank", np.arange(1, len(df_cv) + 1))
     df_cv.to_csv(tables_dir / "cv_all_candidates.csv", index=False)
@@ -392,7 +383,6 @@ def evaluate_multiclass_predictions(
         rows.append({
             "Class_ID": cid,
             "Class": cname,
-            "Is_Paper_Target": cname in TARGET_ATTACKS,
             "Support": sup,
             "Precision": round(float(per_prec[cid]), 4),
             "Recall": round(float(per_rec[cid]), 4),
@@ -411,7 +401,6 @@ def evaluate_multiclass_predictions(
         "accuracy": float(accuracy_score(y_true, y_pred)),
         "macro_f1_10class": float(np.mean(per_f1)),
         "weighted_f1_10class": float(f1_score(y_true, y_pred, average="weighted", zero_division=0)),
-        "macro_f1_5targets": float(np.mean([per_f1[tid] for tid in TARGET_ATTACK_IDS])),
         "macro_precision_10class": float(np.mean(per_prec)),
         "macro_recall_10class": float(np.mean(per_rec)),
         "macro_ovr_pr_auc": float(np.mean(ovr_prs)),
@@ -496,7 +485,6 @@ def _debug_stratified_subsample(
 def run_multiclass_xgb(
     data_dir: Path = FULL_DEDUP_DIR,
     out_dir: Path = RESULTS_MULTICLASS_XGB_DIR,
-    stress_test_dir: Path | None = None,
     cv: int = 3,
     max_depths: list[int] = XGB_MC_MAX_DEPTH_GRID,
     min_child_weights: list[int] = XGB_MC_MIN_CHILD_WEIGHT_GRID,
@@ -666,7 +654,6 @@ def run_multiclass_xgb(
         "n_cv_candidates": len(df_cv),
         "cv_folds": cv,
         "best_cv_macro_f1": float(best_cfg["mean_cv_macro_f1"]),
-        "best_cv_target5_f1": float(best_cfg["mean_cv_target5_f1"]),
         "best_params": best_params,
         "val_multipliers": [round(float(x), 3) for x in multipliers],
         "val_summary_default": val_sum_def,
@@ -689,12 +676,10 @@ def run_multiclass_xgb(
         encoding="utf-8",
     )
 
-    build_multiclass_tables_and_plots(out_dir=out_dir, stress_test_dir=stress_test_dir)
+    build_multiclass_tables_and_plots(out_dir=out_dir)
     print(
-        f"[MC-XGB DONE] Test Default MacroF1={te_sum_def['macro_f1_10class']:.4f} "
-        f"(5-Target={te_sum_def['macro_f1_5targets']:.4f}) | "
-        f"Tuned MacroF1={te_sum_tuned['macro_f1_10class']:.4f} "
-        f"(5-Target={te_sum_tuned['macro_f1_5targets']:.4f}) | "
+        f"[MC-XGB DONE] Test Default MacroF1={te_sum_def['macro_f1_10class']:.4f} | "
+        f"Tuned MacroF1={te_sum_tuned['macro_f1_10class']:.4f} | "
         f"Size={model_size_kb:.1f} KB | Pred={test_pred_ms:.1f}ms ({flows_per_sec:,.0f} flows/s)",
         flush=True,
     )
@@ -763,36 +748,8 @@ def _plot_top15_features(df_imp: pd.DataFrame, save_path: Path) -> None:
     plt.close(fig)
 
 
-def _plot_before_vs_after_mixed(df_cmp: pd.DataFrame, save_path: Path) -> None:
-    attacks = df_cmp["Attack"].tolist()
-    x = np.arange(len(attacks))
-    w = 0.24
-    fig, ax = plt.subplots(figsize=(10.5, 5.0), dpi=180)
-    series = [
-        ("M1: RF Filtered (Mixed Test)", df_cmp["M1_RF_Mixed_F1"].tolist(), "#e53e3e"),
-        ("M2: XGB Filtered (Mixed Test)", df_cmp["M2_XGB_Mixed_F1"].tolist(), "#dd6b20"),
-        ("M3: XGB 10-Class Full-v3", df_cmp["M3_XGB10_Tuned_F1"].tolist(), "#2f855a"),
-    ]
-    for i, (lbl, vals, clr) in enumerate(series):
-        offset = (i - 1.0) * w
-        bars = ax.bar(x + offset, vals, w, label=lbl, color=clr, edgecolor="white")
-        for b, v in zip(bars, vals):
-            ax.text(b.get_x() + b.get_width() / 2.0, v + 0.012, f"{v:.3f}", ha="center", va="bottom", fontsize=8.0)
-
-    ax.set_xticks(x)
-    ax.set_xticklabels(attacks, fontsize=10, fontweight="bold")
-    ax.set_ylim(0, 1.12)
-    ax.set_ylabel("F1-Score on Full-478k Mixed Held-out Test")
-    ax.set_title("Before vs After on Full-478k Mixed Test: Filtered Binary (M1/M2) vs 10-Class XGBoost (M3)", fontweight="bold")
-    ax.grid(axis="y", linestyle="--", alpha=0.35)
-    ax.legend(loc="upper right", frameon=True)
-    fig.savefig(save_path, bbox_inches="tight")
-    plt.close(fig)
-
-
 def build_multiclass_tables_and_plots(
     out_dir: Path = RESULTS_MULTICLASS_XGB_DIR,
-    stress_test_dir: Path | None = None,
 ) -> dict[str, Path]:
     """Aggregate archived 10-class results into tables, charts, and Markdown report."""
     tables_dir = out_dir / "tables"
@@ -830,41 +787,6 @@ def build_multiclass_tables_and_plots(
     _plot_top15_features(df_imp, p_imp)
     outputs["fig_imp"] = p_imp
 
-    # Optional comparison against an external mixed stress test CSV if explicitly provided
-    df_cmp: pd.DataFrame | None = None
-    p_stress = (stress_test_dir / "tables" / "table_mixed_stress_test_m1_m2.csv") if stress_test_dir is not None else None
-    if p_stress is not None and p_stress.exists():
-        df_st = pd.read_csv(p_stress)
-        st_rf_no = df_st[df_st["Model"] == "RF_NoSMOTE"].set_index("Attack")
-        st_rf_sm = df_st[df_st["Model"] == "RF_SMOTE"].set_index("Attack")
-        st_xgb = df_st[df_st["Model"] == "XGB_PaperRatio"].set_index("Attack")
-        mc_def_map = df_def.set_index("Class")
-        mc_tun_map = df_tuned.set_index("Class")
-
-        cmp_rows = []
-        for atk in TARGET_ATTACKS:
-            m1_f1 = max(float(st_rf_no.loc[atk, "Mixed_F1"]), float(st_rf_sm.loc[atk, "Mixed_F1"]))
-            m2_f1 = float(st_xgb.loc[atk, "Mixed_F1"])
-            m3_def = float(mc_def_map.loc[atk, "F1"])
-            m3_tun = float(mc_tun_map.loc[atk, "F1"])
-            cmp_rows.append({
-                "Attack": atk,
-                "M1_RF_Mixed_F1": round(m1_f1, 4),
-                "M2_XGB_Mixed_F1": round(m2_f1, 4),
-                "M3_XGB10_Default_F1": round(m3_def, 4),
-                "M3_XGB10_Tuned_F1": round(m3_tun, 4),
-                "Gain_M3_vs_M1": round(m3_tun - m1_f1, 4),
-                "Gain_M3_vs_M2": round(m3_tun - m2_f1, 4),
-            })
-        df_cmp = pd.DataFrame(cmp_rows)
-        p_cmp = tables_dir / "table_comparison_mixed_478k_before_vs_after.csv"
-        df_cmp.to_csv(p_cmp, index=False)
-        outputs["comp_before_after"] = p_cmp
-
-        p_cmp_fig = figures_dir / "comparison_mixed_478k_5targets_before_vs_after.png"
-        _plot_before_vs_after_mixed(df_cmp, p_cmp_fig)
-        outputs["fig_before_after"] = p_cmp_fig
-
     # Markdown report
     bp = m["best_params"]
     ti = m["timing"]
@@ -873,50 +795,35 @@ def build_multiclass_tables_and_plots(
     db = m["derived_binary_benign_vs_attack"]["val_tuned"]
 
     lines = [
-        "# Báo cáo Mô hình 3 — XGBoost Đa lớp (10 lớp) trên Toàn tập NF-UNSW-NB15-v3",
+        "# Báo cáo Mô hình Chính — XGBoost Đa lớp (10 lớp) trên Toàn tập NF-UNSW-NB15-v3",
         "",
-        f"- **Dữ liệu:** 100% `data/processed/full_dedup/` (`47` đặc trưng hành vi thuần túy, `0%` data leakage, `heldout_test` = **{m['test_rows']:,} dòng** gồm đủ `Benign` + 9 loại tấn công).",
+        f"- **Dữ liệu:** 100% `data/processed/full_dedup/` (`47` đặc trưng hành vi, `0%` data leakage, `heldout_test` = **{m['test_rows']:,} dòng** gồm đủ `Benign` + 9 loại tấn công).",
         f"- **Cấu hình thắng CV (`{m['n_cv_candidates']}` tổ hợp × `{m['cv_folds']}` folds):** `max_depth={bp['max_depth']}`, `min_child_weight={bp['min_child_weight']}`, `weight_mode={bp['weight_mode']}`, `n_estimators={bp['n_estimators']}`, `lr={bp['learning_rate']}` (`CV Macro F1 = {m['best_cv_macro_f1']:.4f}`).",
         f"- **Hiệu năng vận hành:** Train = `{ti['train_time_sec']:.1f}s` | CV = `{ti['cv_time_sec']:.1f}s` | Suy luận `478k` luồng = `{ti['test_predict_time_ms']:.1f} ms` (`{ti['test_throughput_flows_per_sec']:,.0f}` luồng/giây) | Dung lượng = `{m['model_size_kb']:.1f} KB`.",
         "",
         "## 1. Tổng quan chỉ số trên Full-478k Held-out Test (10 lớp)",
         "",
-        "| Chế độ quyết định | Accuracy | Macro F1 (10 lớp) | **5-Target Macro F1** | Weighted F1 | Benign FPR | Macro OvR PR-AUC |",
-        "|---|---:|---:|---:|---:|---:|---:|",
-        f"| Default `argmax P(c|x)` | {sd['accuracy']:.4f} | {sd['macro_f1_10class']:.4f} | **{sd['macro_f1_5targets']:.4f}** | {sd['weighted_f1_10class']:.4f} | {sd['benign_fpr_pct']:.4f}% | {sd['macro_ovr_pr_auc']:.4f} |",
-        f"| Val-Tuned Multipliers | {st['accuracy']:.4f} | {st['macro_f1_10class']:.4f} | **{st['macro_f1_5targets']:.4f}** | {st['weighted_f1_10class']:.4f} | {st['benign_fpr_pct']:.4f}% | {st['macro_ovr_pr_auc']:.4f} |",
+        "| Chế độ quyết định | Accuracy | **Macro F1 (10 lớp)** | Weighted F1 | Benign FPR | Macro OvR PR-AUC |",
+        "|---|---:|---:|---:|---:|---:|",
+        f"| Default `argmax P(c|x)` | {sd['accuracy']:.4f} | **{sd['macro_f1_10class']:.4f}** | {sd['weighted_f1_10class']:.4f} | {sd['benign_fpr_pct']:.4f}% | {sd['macro_ovr_pr_auc']:.4f} |",
+        f"| Val-Tuned Multipliers | {st['accuracy']:.4f} | **{st['macro_f1_10class']:.4f}** | {st['weighted_f1_10class']:.4f} | {st['benign_fpr_pct']:.4f}% | {st['macro_ovr_pr_auc']:.4f} |",
         "",
         f"- **Phát hiện xâm nhập nhị phân suy ra (`Benign` vs `Any Attack`, ngưỡng `val={db['val_threshold']:.3f}`):** `Precision={db['precision']:.4f}`, `Recall={db['recall']:.4f}`, **`F1={db['f1']:.4f}`**, `PR-AUC={db['pr_auc']:.4f}` (`FP={db['FP']}`, `FN={db['FN']}`).",
         "",
         "## 2. Kết quả chi tiết từng lớp trên Full-478k Test (Val-Tuned Multipliers)",
         "",
-        "| Class | Target Paper | Support | Precision | Recall | **F1** | OvR PR-AUC | TP | FP | FN |",
-        "|---|:---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Class | Support | Precision | Recall | **F1** | OvR PR-AUC | TP | FP | FN |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for _, r in df_tuned.iterrows():
-        mark = "Yes" if r["Is_Paper_Target"] else "-"
         lines.append(
-            f"| `{r['Class']}` | {mark} | {int(r['Support']):,} | {r['Precision']:.4f} | {r['Recall']:.4f} | "
+            f"| `{r['Class']}` | {int(r['Support']):,} | {r['Precision']:.4f} | {r['Recall']:.4f} | "
             f"**{r['F1']:.4f}** | {r['OvR_PR_AUC']:.4f} | {int(r['TP']):,} | {int(r['FP']):,} | {int(r['FN']):,} |"
         )
 
-    if df_cmp is not None and not df_cmp.empty:
-        lines.extend([
-            "",
-            "## 3. Đối chiếu Trước vs Sau trên cùng Tập Test Hỗn hợp 478k (5 lớp Target bài báo)",
-            "",
-            "| Attack | M1: RF Lọc lớp (Mixed F1) | M2: XGB Lọc lớp (Mixed F1) | **M3: XGB 10-Lớp Default** | **M3: XGB 10-Lớp Tuned** | Cải thiện vs M1 |",
-            "|---|---:|---:|---:|---:|---:|",
-        ])
-        for _, r in df_cmp.iterrows():
-            lines.append(
-                f"| `{r['Attack']}` | {r['M1_RF_Mixed_F1']:.4f} | {r['M2_XGB_Mixed_F1']:.4f} | "
-                f"**{r['M3_XGB10_Default_F1']:.4f}** | **{r['M3_XGB10_Tuned_F1']:.4f}** | **{r['Gain_M3_vs_M1']:+.4f}** |"
-            )
-
     lines.extend([
         "",
-        f"## 4. Đóng góp của 8 đặc trưng IAT mới (NF-UNSW-NB15-v3): tổng `{m['v3_iat_gain_pct']:.2f}%` Gain",
+        f"## 3. Đóng góp của 8 đặc trưng IAT mới (NF-UNSW-NB15-v3): tổng `{m['v3_iat_gain_pct']:.2f}%` Gain",
         "",
         "| Rank | Đặc trưng IAT v3 | Gain (%) | Weight |",
         "|---:|---|---:|---:|",
@@ -934,7 +841,6 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="10-Class XGBoost on Full NF-UNSW-NB15-v3")
     p.add_argument("--data-dir", type=Path, default=FULL_DEDUP_DIR)
     p.add_argument("--out-dir", type=Path, default=RESULTS_MULTICLASS_XGB_DIR)
-    p.add_argument("--stress-test-dir", type=Path, default=None)
     p.add_argument("--cv", type=int, default=3)
     p.add_argument("--max-depths", type=int, nargs="+", default=XGB_MC_MAX_DEPTH_GRID)
     p.add_argument("--min-child-weights", type=int, nargs="+", default=XGB_MC_MIN_CHILD_WEIGHT_GRID)
@@ -953,14 +859,13 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     if args.report_only:
-        outputs = build_multiclass_tables_and_plots(out_dir=args.out_dir, stress_test_dir=args.stress_test_dir)
+        outputs = build_multiclass_tables_and_plots(out_dir=args.out_dir)
         print(f"[REPORT ONLY] Rebuilt: {list(outputs.keys())}", flush=True)
         return
 
     run_multiclass_xgb(
         data_dir=args.data_dir,
         out_dir=args.out_dir,
-        stress_test_dir=args.stress_test_dir,
         cv=args.cv,
         max_depths=args.max_depths,
         min_child_weights=args.min_child_weights,

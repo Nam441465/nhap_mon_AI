@@ -62,7 +62,7 @@ MODEL_ORDER = [
     ("decision_tree", "Decision Tree (Single)", "Single-Tree Baseline"),
     ("logreg", "Logistic Regression", "Linear Baseline"),
     ("mlp", "MLP Neural Network", "Neural Tabular Baseline"),
-    ("rf", "Random Forest (150 trees)", "Bagging Ensemble"),
+    ("rf", "Random Forest (150 trees)", "Bagging Ensemble (Main)"),
     ("xgboost", "XGBoost (10-Class)", "Gradient Boosting (Main)"),
 ]
 
@@ -491,8 +491,6 @@ def build_benchmark_comparison(
             "Accuracy": round(tt["accuracy"], 4),
             "Default_Macro_F1": round(td["macro_f1_10class"], 4),
             "Tuned_Macro_F1": round(tt["macro_f1_10class"], 4),
-            "Default_5Target_F1": round(td["macro_f1_5targets"], 4),
-            "Tuned_5Target_F1": round(tt["macro_f1_5targets"], 4),
             "Weighted_F1": round(tt["weighted_f1_10class"], 4),
             "Macro_OvR_PR_AUC": round(tt["macro_ovr_pr_auc"], 4),
             "Benign_FPR_Pct": round(tt["benign_fpr_pct"], 4),
@@ -559,7 +557,7 @@ def build_benchmark_comparison(
         ax.set_xticks(x)
         ax.set_xticklabels(labels_short, rotation=22, ha="right", fontsize=8.2)
 
-    fig.suptitle("NF-UNSW-NB15-v3 Standalone 10-Class Benchmark: Baselines vs XGBoost", fontsize=13, fontweight="bold", y=1.02)
+    fig.suptitle("NF-UNSW-NB15-v3 10-Class Benchmark: 4 Baselines vs 2 Main Models (RF & XGBoost)", fontsize=13, fontweight="bold", y=1.02)
     fig.tight_layout()
     fig.savefig(out_dir / "fig1_benchmark_6models_overview.png", bbox_inches="tight", dpi=200)
     plt.close(fig)
@@ -587,9 +585,9 @@ def build_benchmark_comparison(
 
     # Summary Markdown
     md = [
-        "# Benchmark Độc lập Đa lớp 10 Lớp trên NF-UNSW-NB15-v3 (Không dùng mô hình bài báo)",
+        "# Benchmark Đa lớp 10 Lớp trên NF-UNSW-NB15-v3 (4 Baseline vs 2 Mô hình Chính)",
         "",
-        "- **Tập dữ liệu sạch (`full_dedup`):** `2,139,422` luồng × `47` đặc trưng hành vi thuần túy (`0%` trùng lặp vector giữa các tập; loại bỏ 2 IP, 2 Timestamp, `MIN_TTL`/`MAX_TTL`, sửa `122,493` luồng `dur=0`).",
+        "- **Tập dữ liệu sạch (`full_dedup`):** `2,139,422` luồng × `47` đặc trưng hành vi (`0%` trùng lặp vector giữa các tập; loại bỏ 2 IP, 2 Timestamp, `MIN_TTL`/`MAX_TTL`, sửa `122,493` luồng `dur=0`).",
         "- **Phân chia:** Train `1,455,832` (68.05%) | Val `205,077` (9.59%) | Held-out Test `478,513` (22.37%).",
         "",
         "## 1. Bảng tổng hợp 6 mô hình trên Held-out Test (478,513 luồng)",

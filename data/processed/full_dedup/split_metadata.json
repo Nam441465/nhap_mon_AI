@@ -64,13 +64,6 @@
     "Label",
     "Attack"
   ],
-  "target_attacks": [
-    "DoS",
-    "Exploits",
-    "Backdoor",
-    "Analysis",
-    "Reconnaissance"
-  ],
   "random_state": 10,
   "overlap_check": {
     "train_val_hash_overlap": 0,
@@ -128,7 +121,6 @@
     }
   },
   "deduplicated": true,
-  "benign_subsampled": false,
   "zero_duration_fix": {
     "n_zero_duration_rows": 122493,
     "n_nonfinite_rows_before_fix": 122493,

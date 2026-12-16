@@ -76,7 +76,6 @@ pip install -e ".[dev]" --no-build-isolation --no-deps
 ```
 
 Danh sách phiên bản đã khóa trong `requirements.txt`:
-- `imbalanced-learn==0.14.2`
 - `joblib==1.6.0`
 - `matplotlib==3.11.2`
 - `numpy==2.5.3`
@@ -142,16 +141,16 @@ MALLOC_ARENA_MAX=2 python -u src/run_pipeline.py --train-all --n-jobs 12 --force
 ### Cách 2: Chạy riêng từng giai đoạn
 
 ```bash
-# 1. XGBoost 10 lớp (có lưu checkpoint sau mỗi ứng viên CV tại results/models/xgboost/cv_checkpoints/)
+# 1. Mô hình chính: XGBoost 10 lớp (có lưu checkpoint sau mỗi ứng viên CV tại results/models/xgboost/cv_checkpoints/)
 MALLOC_ARENA_MAX=2 python -u src/train_multiclass_xgb.py --n-jobs 12
 
-# 2. Random Forest 10 lớp (150 cây)
+# 2. Mô hình chính: Random Forest 10 lớp (150 cây)
 MALLOC_ARENA_MAX=2 python -u src/train_multiclass_rf.py
 
-# 3. Multinomial Logistic Regression
+# 3. Baseline: Multinomial Logistic Regression
 MALLOC_ARENA_MAX=2 python -u src/train_multiclass_logreg.py
 
-# 4. Ba baseline: Decision Tree, Gaussian Naive Bayes, MLP Neural Network
+# 4. Ba baseline còn lại: Decision Tree, Gaussian Naive Bayes, MLP Neural Network
 MALLOC_ARENA_MAX=2 python -u src/train_additional_baselines.py --models dt gnb mlp
 
 # 5. Tổng hợp bảng so sánh & biểu đồ 6 mô hình
@@ -192,7 +191,7 @@ Mở trình duyệt tại: **http://127.0.0.1:8501**
 
 1. **Tab `Kết quả thực nghiệm (6 mô hình)`:**
    - Bảng xếp hạng tổng hợp 6 mô hình (sắp xếp theo cột, chuyển đổi `Default` vs `Val-Tuned`).
-   - Biểu đồ đánh đổi `Macro F1 vs Benign FPR` (log-scale), biểu đồ `Macro F1 vs 5-Target F1`, heatmap F1 từng lớp.
+   - Biểu đồ đánh đổi `Macro F1 vs Benign FPR` (log-scale), biểu đồ `Macro F1 vs Macro OvR PR-AUC`, heatmap F1 từng lớp.
    - Khu vực soi chi tiết từng mô hình (`XGBoost`, `Random Forest`, `Decision Tree`, `MLP`, `LogReg`, `GaussianNB`): Ma trận nhầm lẫn `10×10`, Classification Report, lịch sử tìm kiếm tham số, Top đặc trưng quan trọng.
    - Bằng chứng khoa học: Trần lý thuyết Bayes Upper Bound, xung đột nhãn 47 chiều, kiểm toán rò rỉ `MIN_TTL`/`MAX_TTL`, đóng góp 8 đặc trưng IAT v3.
 

@@ -1,6 +1,6 @@
 # Nhập môn AI (`nhap_mon_AI`) — Benchmark Phát hiện Xâm nhập Mạng Đa lớp (10 Lớp) trên NF-UNSW-NB15-v3
 
-Dự án độc lập đánh giá bài toán **Phát hiện Xâm nhập Mạng Đa lớp (10 lớp)** trên **100% bộ dữ liệu `NF-UNSW-NB15-v3` đã làm sạch**, so sánh hệ thống **4 mô hình baseline** (*Gaussian Naive Bayes, Logistic Regression, MLP Neural Network, Decision Tree*) và **2 mô hình cây kết hợp** (*Random Forest 10 lớp* vs *XGBoost 10 lớp*), đi kèm **Web Dashboard trực quan** hỗ trợ hiển thị kết quả khoa học và mô phỏng tệp CSV qua cả 6 mô hình.
+Dự án độc lập đánh giá bài toán **Phát hiện Xâm nhập Mạng Đa lớp (10 lớp)** trên **100% bộ dữ liệu `NF-UNSW-NB15-v3` đã làm sạch**, đối sánh **2 mô hình chính** (*XGBoost 10 lớp* và *Random Forest 10 lớp*) với **4 mô hình baseline** (*Gaussian Naive Bayes, Logistic Regression, MLP Neural Network, Decision Tree*), đi kèm **Web Dashboard trực quan** hỗ trợ hiển thị kết quả thực nghiệm và mô phỏng tệp CSV qua cả 6 mô hình.
 
 > **Hướng dẫn cài đặt chi tiết từ đầu tới cuối (clone, tải dữ liệu, huấn luyện, chạy web):** xem tại [HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md).
 
@@ -35,8 +35,8 @@ nhap_mon_AI/
 │   ├── demo_web_app.py              # Web Dashboard (Kết quả 6 mô hình + Mô phỏng CSV 2 chế độ)
 │   ├── demo_case_study.py           # Demo CLI nhanh trên terminal (4 kịch bản trên Held-out Test)
 │   ├── prepare_nf_v3_data.py        # Kiểm toán dữ liệu, xử lý dur=0, lọc 47 đặc trưng, chia full_dedup
-│   ├── train_multiclass_xgb.py      # Mô hình chính: XGBoost 10 lớp (3-fold CV + Val tuning)
-│   ├── train_multiclass_rf.py       # Baseline Bagging: Random Forest 10 lớp (150 cây)
+│   ├── train_multiclass_xgb.py      # Mô hình chính 1: XGBoost 10 lớp (3-fold CV + Val tuning)
+│   ├── train_multiclass_rf.py       # Mô hình chính 2: Random Forest 10 lớp (150 cây)
 │   ├── train_multiclass_logreg.py   # Baseline Tuyến tính: Multinomial Logistic Regression
 │   ├── train_additional_baselines.py# Baselines GaussianNB, DecisionTree, MLP + tổng hợp 6 mô hình
 │   ├── analyze_multiclass_errors.py # Phân tích cặp nhầm lẫn & xung đột vector 47 chiều
@@ -61,8 +61,8 @@ Xem đầy đủ bảng từng lớp và biểu đồ tại [results/comparison/
 | **Logistic Regression** | Linear | 0.9708 | 0.4060 → **0.4210** | 0.3723 | 0.3010% (1,363) | 0.9741 | 703.9 | 0.01 MB |
 | **MLP Neural Network** | Neural Tabular | 0.9818 | 0.5254 → **0.5731** | 0.5805 | 0.0117% (53) | 0.9975 | 1,376.7 | 0.17 MB |
 | **Decision Tree (Single)** | Single Tree | 0.9845 | 0.6455 → **0.6508** | 0.6347 | 0.0205% (93) | 0.9978 | 56.0 | 0.14 MB |
-| **Random Forest (150 trees)** | Bagging Ensemble | 0.9854 | 0.6716 → **0.6643** | 0.7067 | 0.0086% (39) | 0.9994 | 2,221.4 | 65.79 MB |
-| **XGBoost (10-Class)** | Gradient Boosting | **0.9860** | 0.6684 → **0.6702** | 0.7019 | **0.0040% (18)** | **0.9995** | 2,133.3 | 9.43 MB |
+| **Random Forest (150 trees)** | Bagging (Main) | 0.9854 | 0.6716 → **0.6643** | **0.7067** | 0.0086% (39) | 0.9994 | 2,221.4 | 65.79 MB |
+| **XGBoost (10-Class)** | Boosting (Main) | **0.9860** | 0.6684 → **0.6702** | 0.7019 | **0.0040% (18)** | **0.9995** | 2,133.3 | 9.43 MB |
 
 ---
 

@@ -25,8 +25,6 @@ RESULTS_MODELS_DIR = PROJECT_ROOT / "results" / "models"
 RESULTS_MULTICLASS_XGB_DIR = RESULTS_MODELS_DIR / "xgboost"
 RESULTS_COMPARISON_DIR = PROJECT_ROOT / "results" / "comparison"
 
-TARGET_ATTACKS = ["DoS", "Exploits", "Backdoor", "Analysis", "Reconnaissance"]
-
 MULTICLASS_NAMES = [
     "Benign",
     "Exploits",

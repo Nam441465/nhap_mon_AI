@@ -99,7 +99,7 @@ def main() -> None:
         args.verify_only = True
 
     if args.prepare_data:
-        run_data_preparation(include_paper_ratio=False)
+        run_data_preparation()
 
     if args.train_all:
         from sklearn.preprocessing import StandardScaler

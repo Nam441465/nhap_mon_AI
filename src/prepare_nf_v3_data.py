@@ -35,14 +35,12 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from scipy.stats import ks_2samp
 from sklearn.model_selection import train_test_split
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RAW_CSV = PROJECT_ROOT / "data" / "raw" / "NF-UNSW-NB15-v3.csv"
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 FULL_DEDUP_DIR = PROCESSED_DIR / "full_dedup"
-PAPER_RATIO_DIR = PROCESSED_DIR / "paper_ratio"
 
 IP_COLS = ["IPV4_SRC_ADDR", "IPV4_DST_ADDR"]
 TIMESTAMP_COLS = ["FLOW_START_MILLISECONDS", "FLOW_END_MILLISECONDS"]
@@ -50,26 +48,11 @@ TTL_LEAKAGE_COLS = ["MIN_TTL", "MAX_TTL"]
 DROPPED_COLS = IP_COLS + TIMESTAMP_COLS + TTL_LEAKAGE_COLS
 LABEL_COLS = ["Label", "Attack"]
 PORT_COLS = ["L4_SRC_PORT", "L4_DST_PORT"]
-TARGET_ATTACKS = ["DoS", "Exploits", "Backdoor", "Analysis", "Reconnaissance"]
 
-# Exact Paper Table 1 ratios (UNSW-NB15 official: 175,341 train / 82,332 test -> 30% val / 70% final)
-PAPER_TRAIN_RATIO = 175341 / (175341 + 82332)
-PAPER_VAL_WITHIN_TEST = 0.30
-PAPER_TEST_WITHIN_TEST = 0.70
-
-# Exact UNSW-NB15 official combined counts (UNSW_NB15_training-set + UNSW_NB15_testing-set)
-# Normal = 56,000 + 37,000 = 93,000
-PAPER_UNSW_NORMAL_TOTAL = 93_000
-PAPER_UNSW_ATTACK_TOTALS: dict[str, int] = {
-    "DoS": 16_353,            # 12,264 train + 4,089 test -> 5.6870x Benign:Attack
-    "Exploits": 44_525,       # 33,393 train + 11,132 test -> 2.0887x Benign:Attack
-    "Backdoor": 2_329,        # 1,746 train + 583 test -> 39.9313x Benign:Attack
-    "Analysis": 2_677,        # 2,000 train + 677 test -> 34.7404x Benign:Attack
-    "Reconnaissance": 13_987, # 10,491 train + 3,496 test -> 6.6490x Benign:Attack
-}
-PAPER_UNSW_BENIGN_TO_ATTACK_RATIO: dict[str, float] = {
-    atk: PAPER_UNSW_NORMAL_TOTAL / cnt for atk, cnt in PAPER_UNSW_ATTACK_TOTALS.items()
-}
+# Stratified split ratios (~68.05% Train / ~9.59% Val / ~22.37% Held-out Test)
+TRAIN_SPLIT_RATIO = 0.680479
+VAL_WITHIN_HOLDOUT = 0.30
+TEST_WITHIN_HOLDOUT = 0.70
 
 RANDOM_STATE = 10
 
@@ -228,13 +211,13 @@ def _assign_group_aware_stratified_splits(
     random_state: int = RANDOM_STATE,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, int]]:
     """
-    Split deduplicated df into Train / Val / Held-out Test (exact Paper Table 1 ratios)
+    Split deduplicated df into Train / Val / Held-out Test (~68.05% / ~9.59% / ~22.37%)
     such that:
-      - All singleton 49-feature vectors are stratified by `Attack`.
-      - All cross-attack shared 49-feature vectors (appearing under >1 Attack) are kept
-        intact as atomic groups and assigned to Train/Val/Test matching exact Paper ratios,
+      - All singleton 47-feature vectors are stratified by `Attack`.
+      - All cross-attack shared 47-feature vectors (appearing under >1 Attack) are kept
+        intact as atomic groups and assigned to Train/Val/Test,
         stratified by each group's rarest attack class.
-    Guarantees ZERO 49-feature overlap across Train / Val / Held-out Test globally!
+    Guarantees ZERO 47-feature overlap across Train / Val / Held-out Test globally!
     """
     n = len(df)
     feat_hash = pd.util.hash_pandas_object(df[feature_cols], index=False).to_numpy()
@@ -250,13 +233,13 @@ def _assign_group_aware_stratified_splits(
     y_uniq = df["Attack"].to_numpy()[unique_idx]
     u_train, u_test_tot = train_test_split(
         unique_idx,
-        test_size=1.0 - PAPER_TRAIN_RATIO,
+        test_size=1.0 - TRAIN_SPLIT_RATIO,
         random_state=random_state,
         stratify=y_uniq,
     )
     u_val, u_test = train_test_split(
         u_test_tot,
-        test_size=PAPER_TEST_WITHIN_TEST,
+        test_size=TEST_WITHIN_HOLDOUT,
         random_state=random_state,
         stratify=df["Attack"].to_numpy()[u_test_tot],
     )
@@ -286,7 +269,7 @@ def _assign_group_aware_stratified_splits(
 
         g_tr, g_te_tot = train_test_split(
             g_ids,
-            test_size=1.0 - PAPER_TRAIN_RATIO,
+            test_size=1.0 - TRAIN_SPLIT_RATIO,
             random_state=random_state,
             stratify=g_strat,
         )
@@ -297,7 +280,7 @@ def _assign_group_aware_stratified_splits(
                 g_strat_te = g_strat[g_te_tot]
         g_va, g_te = train_test_split(
             g_te_tot,
-            test_size=PAPER_TEST_WITHIN_TEST,
+            test_size=TEST_WITHIN_HOLDOUT,
             random_state=random_state,
             stratify=g_strat_te,
         )
@@ -373,7 +356,6 @@ def _save_split_package(
         c_tot = c_tr + c_va + c_te
         rows.append({
             "Attack": atk,
-            "Is_Paper_Target": atk in TARGET_ATTACKS,
             "Total": c_tot,
             "Train": c_tr,
             "Val": c_va,
@@ -399,7 +381,6 @@ def _save_split_package(
         "feature_columns": feature_cols,
         "dropped_columns": DROPPED_COLS,
         "label_columns": LABEL_COLS,
-        "target_attacks": TARGET_ATTACKS,
         "random_state": int(random_state),
         "overlap_check": overlap,
         "splits": {
@@ -419,7 +400,6 @@ def run_data_preparation(
     raw_csv: Path = RAW_CSV,
     processed_dir: Path = PROCESSED_DIR,
     random_state: int = RANDOM_STATE,
-    include_paper_ratio: bool = False,
 ) -> dict[str, Any]:
     t0 = time.time()
     processed_dir.mkdir(parents=True, exist_ok=True)
@@ -528,7 +508,6 @@ def run_data_preparation(
         d_c = int(dedup_vc.get(atk, 0))
         dedup_rows.append({
             "Attack": atk,
-            "Is_Paper_Target": atk in TARGET_ATTACKS,
             "Raw_Rows": r_c,
             "Same_Attack_Dupes_Removed": r_c - d_c,
             "Dup_Pct": round((r_c - d_c) / r_c * 100.0, 2),
@@ -559,7 +538,6 @@ def run_data_preparation(
         package_name="full_dedup",
         extra_meta={
             "deduplicated": True,
-            "benign_subsampled": False,
             "zero_duration_fix": dur0_fix_info,
             "ip_audit": ip_audit,
             "timestamp_audit": ts_audit,
@@ -597,18 +575,17 @@ def run_data_preparation(
         f"- **Loại trùng lặp cùng nhãn trên 47 đặc trưng hành vi:** xóa **`{n_dupes_dropped:,}` dòng** ({n_dupes_dropped/n_raw*100:.2f}%) + loại `{n_binary_conflict_vectors_removed}` vector xung đột nhị phân (`{n_binary_conflict_rows_removed}` dòng) → còn **`{n_clean:,}` dòng sạch**.",
         f"- **Xung đột nhị phân (`Benign ↔ Attack`) sau làm sạch:** **`{binary_conflict_hashes}` vector**.",
         f"- **Chia phân tầng theo nhóm đặc trưng (Group-Aware Stratified Split):** `{group_info['shared_multi_attack_unique_vectors']}` vector chia sẻ giữa nhiều loại tấn công (`{group_info['shared_multi_attack_rows']:,}` dòng) được giữ nguyên theo nhóm vào cùng 1 tập, đảm bảo **0 dòng giao nhau** giữa `Train ∩ Val`, `Train ∩ Test`, `Val ∩ Test`.",
-        "- **Tỷ lệ chia khớp Bảng 1 bài báo Pospíchal et al. (2026) (`random_state=10`):** `Train = 68.05%` / `Val = 9.59%` / `Held-out Test = 22.37%`.",
+        "- **Tỷ lệ chia (`random_state=10`):** `Train = 68.05%` / `Val = 9.59%` / `Held-out Test = 22.37%`.",
         "",
         "### Bảng lọc trùng theo từng lớp",
         "",
-        "| Attack | Target Paper | Raw | Sửa dur=0 (%) | Trùng đã xóa | % Trùng | Sạch còn lại |",
-        "|---|:---:|---:|---:|---:|---:|---:|",
+        "| Attack | Raw | Sửa dur=0 (%) | Trùng đã xóa | % Trùng | Sạch còn lại |",
+        "|---|---:|---:|---:|---:|---:|",
     ]
     for r in dedup_rows:
-        mark = "Yes" if r["Is_Paper_Target"] else "-"
         fix_pct = dur0_fix_info["affected_by_class"][r["Attack"]]["affected_pct"]
         report_lines.append(
-            f"| `{r['Attack']}` | {mark} | {r['Raw_Rows']:,} | {fix_pct:.2f}% | "
+            f"| `{r['Attack']}` | {r['Raw_Rows']:,} | {fix_pct:.2f}% | "
             f"{r['Same_Attack_Dupes_Removed']:,} | {r['Dup_Pct']:.2f}% | {r['Clean_Unique_Rows']:,} |"
         )
 
@@ -617,13 +594,12 @@ def run_data_preparation(
         f"## 4. Bộ dữ liệu toàn tập đã đóng băng — `data/processed/full_dedup/` (`{n_clean:,}` dòng sạch)",
         f"- `train.parquet`: **{len(df_tr_full):,}** | `val.parquet`: **{len(df_va_full):,}** | `heldout_test.parquet`: **{len(df_te_full):,}**.",
         "",
-        "| Attack | Target Paper | Total | Train (68.05%) | Val (9.59%) | Held-out Test (22.37%) | Tỷ lệ (%) |",
-        "|---|:---:|---:|---:|---:|---:|---:|",
+        "| Attack | Total | Train (68.05%) | Val (9.59%) | Held-out Test (22.37%) | Tỷ lệ (%) |",
+        "|---|---:|---:|---:|---:|---:|",
     ])
     for _, r in sum_full.iterrows():
-        mark = "Yes" if r["Is_Paper_Target"] else "-"
         report_lines.append(
-            f"| `{r['Attack']}` | {mark} | {int(r['Total']):,} | {int(r['Train']):,} | "
+            f"| `{r['Attack']}` | {int(r['Total']):,} | {int(r['Train']):,} | "
             f"{int(r['Val']):,} | {int(r['Heldout_Test']):,} | {r['Share_of_Split_Pct']:.4f}% |"
         )
 
@@ -633,209 +609,18 @@ def run_data_preparation(
     print(sum_full.to_string(index=False))
     print(f"\n[data] full_dedup completed in {time.time() - t0:.1f}s -> {processed_dir}")
 
-    paper_ratio_info = None
-    if include_paper_ratio:
-        paper_ratio_info = build_paper_ratio_packages(
-            full_dedup_dir=processed_dir / "full_dedup",
-            paper_ratio_dir=processed_dir / "paper_ratio",
-            processed_dir=processed_dir,
-            random_state=random_state,
-        )
     return {
         "full_dedup": meta_full,
-        "paper_ratio": paper_ratio_info,
         "anomalies": anomalies,
         "zero_duration_fix": dur0_fix_info,
     }
 
 
-def build_paper_ratio_packages(
-    full_dedup_dir: Path = FULL_DEDUP_DIR,
-    paper_ratio_dir: Path = PAPER_RATIO_DIR,
-    processed_dir: Path = PROCESSED_DIR,
-    random_state: int = RANDOM_STATE,
-) -> dict[str, Any]:
-    """
-    Build 5 per-attack binary datasets under `data/processed/paper_ratio/<attack>/`
-    strictly INSIDE the frozen `full_dedup/{train,val,heldout_test}.parquet` splits:
-      - Retains 100% of every target attack's flows in Train, Val, and Held-out Test.
-      - Uniformly subsamples Benign inside each split to match the EXACT UNSW-NB15
-        official Benign:Attack ratio for that attack (93,000 / N_attack_UNSW).
-      - Verifies 0% overlap across Train/Val/Test, strict subset containment inside
-        full_dedup (guaranteeing 0% leakage when cross-checking on full_dedup/heldout_test),
-        and KS-test distribution fidelity against all 1.38M full Benign train flows.
-    """
-    t0 = time.time()
-    meta_full = json.loads((full_dedup_dir / "split_metadata.json").read_text(encoding="utf-8"))
-    feature_cols: list[str] = list(meta_full["feature_columns"])
-
-    print(f"[paper_ratio] Loading frozen full_dedup splits from {full_dedup_dir} ...")
-    df_tr_full = pd.read_parquet(full_dedup_dir / "train.parquet")
-    df_va_full = pd.read_parquet(full_dedup_dir / "val.parquet")
-    df_te_full = pd.read_parquet(full_dedup_dir / "heldout_test.parquet")
-
-    b_tr_idx_all = np.flatnonzero((df_tr_full["Attack"] == "Benign").to_numpy())
-    b_va_idx_all = np.flatnonzero((df_va_full["Attack"] == "Benign").to_numpy())
-    b_te_idx_all = np.flatnonzero((df_te_full["Attack"] == "Benign").to_numpy())
-    df_b_tr_full = df_tr_full.iloc[b_tr_idx_all]
-
-    paper_ratio_dir.mkdir(parents=True, exist_ok=True)
-    summary_rows: list[dict[str, Any]] = []
-    ks_all_rows: list[dict[str, Any]] = []
-    per_attack_meta: dict[str, Any] = {}
-
-    for atk_i, atk in enumerate(TARGET_ATTACKS):
-        ratio = PAPER_UNSW_BENIGN_TO_ATTACK_RATIO[atk]
-        rng = np.random.default_rng(random_state + atk_i)
-
-        def _extract_split(
-            df_split: pd.DataFrame,
-            benign_pool_idx: np.ndarray,
-        ) -> pd.DataFrame:
-            a_idx = np.flatnonzero((df_split["Attack"] == atk).to_numpy())
-            target_b = min(len(benign_pool_idx), int(round(len(a_idx) * ratio)))
-            chosen_b = np.sort(rng.choice(benign_pool_idx, size=target_b, replace=False))
-            keep_idx = np.sort(np.concatenate([chosen_b, a_idx]))
-            return df_split.iloc[keep_idx].reset_index(drop=True)
-
-        df_tr_p = _extract_split(df_tr_full, b_tr_idx_all)
-        df_va_p = _extract_split(df_va_full, b_va_idx_all)
-        df_te_p = _extract_split(df_te_full, b_te_idx_all)
-
-        # KS-test comparing sampled Train Benign vs all 1,377,602 Full Train Benign
-        df_b_tr_p = df_tr_p.loc[df_tr_p["Attack"] == "Benign", feature_cols]
-        atk_ks_stats = []
-        atk_ks_pvals = []
-        for col in feature_cols:
-            res = ks_2samp(
-                df_b_tr_full[col].to_numpy(dtype=np.float64, copy=False),
-                df_b_tr_p[col].to_numpy(dtype=np.float64, copy=False),
-            )
-            st = float(res.statistic)
-            pv = float(res.pvalue)
-            atk_ks_stats.append(st)
-            atk_ks_pvals.append(pv)
-            ks_all_rows.append({
-                "Attack": atk,
-                "feature": col,
-                "ks_statistic": round(st, 6),
-                "p_value": round(pv, 4),
-            })
-
-        max_ks = float(max(atk_ks_stats))
-        min_p = float(min(atk_ks_pvals))
-
-        n_b_tr = int((df_tr_p["Attack"] == "Benign").sum())
-        n_a_tr = int((df_tr_p["Attack"] == atk).sum())
-        n_b_va = int((df_va_p["Attack"] == "Benign").sum())
-        n_a_va = int((df_va_p["Attack"] == atk).sum())
-        n_b_te = int((df_te_p["Attack"] == "Benign").sum())
-        n_a_te = int((df_te_p["Attack"] == atk).sum())
-
-        atk_dir = paper_ratio_dir / atk.lower()
-        _, meta_atk = _save_split_package(
-            df_tr_p,
-            df_va_p,
-            df_te_p,
-            feature_cols,
-            atk_dir,
-            package_name=f"paper_ratio_{atk.lower()}",
-            extra_meta={
-                "deduplicated": True,
-                "benign_subsampled": True,
-                "binary_attack": atk,
-                "paper_unsw_normal_total": PAPER_UNSW_NORMAL_TOTAL,
-                "paper_unsw_attack_total": PAPER_UNSW_ATTACK_TOTALS[atk],
-                "target_benign_to_attack_ratio": round(ratio, 6),
-                "achieved_train_ratio": round(n_b_tr / n_a_tr, 6),
-                "achieved_val_ratio": round(n_b_va / n_a_va, 6),
-                "achieved_test_ratio": round(n_b_te / n_a_te, 6),
-                "all_target_attack_retained_pct": 100.0,
-                "strict_subset_of_full_dedup_splits": True,
-                "benign_ks_max_statistic": round(max_ks, 6),
-                "benign_ks_min_pvalue": round(min_p, 4),
-            },
-            random_state=random_state + atk_i,
-        )
-        per_attack_meta[atk] = meta_atk
-
-        summary_rows.append({
-            "Attack": atk,
-            "Paper_UNSW_B_to_A": round(ratio, 4),
-            "Attack_Train": n_a_tr,
-            "Attack_Val": n_a_va,
-            "Attack_Test": n_a_te,
-            "Attack_Total": n_a_tr + n_a_va + n_a_te,
-            "Benign_Train": n_b_tr,
-            "Benign_Val": n_b_va,
-            "Benign_Test": n_b_te,
-            "Benign_Total": n_b_tr + n_b_va + n_b_te,
-            "Total_Rows": len(df_tr_p) + len(df_va_p) + len(df_te_p),
-            "Achieved_B_to_A": round((n_b_tr + n_b_va + n_b_te) / (n_a_tr + n_a_va + n_a_te), 4),
-            "KS_Max_Stat": round(max_ks, 6),
-            "KS_Min_Pval": round(min_p, 4),
-        })
-        print(
-            f"[paper_ratio] {atk:14s} (ratio {ratio:5.2f}:1) | "
-            f"Train={len(df_tr_p):7,} (B={n_b_tr:,}, A={n_a_tr:,}) | "
-            f"Val={len(df_va_p):6,} | Test={len(df_te_p):6,} | "
-            f"KS max={max_ks:.5f} (min p={min_p:.4f})"
-        )
-        del df_tr_p, df_va_p, df_te_p, df_b_tr_p
-
-    df_pr_sum = pd.DataFrame(summary_rows)
-    df_pr_sum.to_csv(paper_ratio_dir / "paper_ratio_summary.csv", index=False)
-    df_pr_ks = pd.DataFrame(ks_all_rows)
-    df_pr_ks.to_csv(paper_ratio_dir / "paper_ratio_ks_check.csv", index=False)
-
-    # Update Section 5 of data_quality_report.md cleanly (idempotent)
-    report_path = processed_dir / "data_quality_report.md"
-    if report_path.exists():
-        base_text = report_path.read_text(encoding="utf-8")
-        marker = "\n## 5. Bộ dữ liệu rút gọn theo tỷ lệ bài báo UNSW-NB15"
-        if marker in base_text:
-            base_text = base_text.split(marker)[0].rstrip() + "\n"
-        sec5 = [
-            "",
-            "## 5. Bộ dữ liệu rút gọn theo tỷ lệ bài báo UNSW-NB15 — `data/processed/paper_ratio/`",
-            "- Rút mẫu ngẫu nhiên đồng đều `Benign` **nằm nghiêm ngặt bên trong từng tập `full_dedup/{train,val,heldout_test}`** sao cho tỷ lệ `Benign : Attack` khớp chính xác bộ `UNSW-NB15` gốc (`Normal = 93,000`), giữ **100% mẫu tấn công** và đảm bảo **0.00% rò rỉ** khi chấm chéo trên `full_dedup/heldout_test` (`478,513` dòng).",
-            "",
-            "| Attack | Tỷ lệ UNSW gốc | Attack (Tr / Va / Te) | Benign rút ra (Tr / Va / Te) | Tổng dòng | Max KS (47 cột) | Min p-value |",
-            "|---|---:|---:|---:|---:|---:|---:|",
-        ]
-        for r in summary_rows:
-            sec5.append(
-                f"| `{r['Attack']}` | {r['Paper_UNSW_B_to_A']:.2f} : 1 | "
-                f"{r['Attack_Train']:,} / {r['Attack_Val']:,} / {r['Attack_Test']:,} | "
-                f"{r['Benign_Train']:,} / {r['Benign_Val']:,} / {r['Benign_Test']:,} | "
-                f"**{r['Total_Rows']:,}** | {r['KS_Max_Stat']:.5f} | {r['KS_Min_Pval']:.4f} |"
-            )
-        report_path.write_text(base_text.rstrip() + "\n" + "\n".join(sec5) + "\n", encoding="utf-8")
-
-    del df_tr_full, df_va_full, df_te_full, df_b_tr_full
-    trim_memory()
-    print(f"\n[paper_ratio] Built all 5 paper-ratio packages in {time.time() - t0:.1f}s -> {paper_ratio_dir}")
-    return {"summary": summary_rows, "per_attack": per_attack_meta}
-
-
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Prepare NF-UNSW-NB15-v3 standalone full_dedup splits")
-    p.add_argument(
-        "--with-paper-ratio",
-        action="store_true",
-        help="Also build optional data/processed/paper_ratio/ binary subsets",
-    )
-    p.add_argument(
-        "--paper-ratio-only",
-        action="store_true",
-        help="Build only data/processed/paper_ratio/ from existing data/processed/full_dedup/",
-    )
     return p.parse_args()
 
 
 if __name__ == "__main__":
-    args = parse_args()
-    if args.paper_ratio_only:
-        build_paper_ratio_packages()
-    else:
-        run_data_preparation(include_paper_ratio=args.with_paper_ratio)
+    parse_args()
+    run_data_preparation()

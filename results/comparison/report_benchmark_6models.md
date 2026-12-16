@@ -1,6 +1,6 @@
-# Benchmark Độc lập Đa lớp 10 Lớp trên NF-UNSW-NB15-v3 (Không dùng mô hình bài báo)
+# Benchmark Đa lớp 10 Lớp trên NF-UNSW-NB15-v3 (4 Baseline vs 2 Mô hình Chính)
 
-- **Tập dữ liệu sạch (`full_dedup`):** `2,139,422` luồng × `47` đặc trưng hành vi thuần túy (`0%` trùng lặp vector giữa các tập; loại bỏ 2 IP, 2 Timestamp, `MIN_TTL`/`MAX_TTL`, sửa `122,493` luồng `dur=0`).
+- **Tập dữ liệu sạch (`full_dedup`):** `2,139,422` luồng × `47` đặc trưng hành vi (`0%` trùng lặp vector giữa các tập; loại bỏ 2 IP, 2 Timestamp, `MIN_TTL`/`MAX_TTL`, sửa `122,493` luồng `dur=0`).
 - **Phân chia:** Train `1,455,832` (68.05%) | Val `205,077` (9.59%) | Held-out Test `478,513` (22.37%).
 
 ## 1. Bảng tổng hợp 6 mô hình trên Held-out Test (478,513 luồng)
@@ -11,7 +11,7 @@
 | **Decision Tree (Single)** | Single-Tree Baseline | 0.9845 | 0.6455 → **0.6508** | 0.6347 | 0.0205% (93) | 0.9978 | 56.0 | 0.14 MB |
 | **Logistic Regression** | Linear Baseline | 0.9708 | 0.4060 → **0.4210** | 0.3723 | 0.3010% (1,363) | 0.9741 | 703.9 | 0.01 MB |
 | **MLP Neural Network** | Neural Tabular Baseline | 0.9818 | 0.5254 → **0.5731** | 0.5805 | 0.0117% (53) | 0.9975 | 1376.7 | 0.17 MB |
-| **Random Forest (150 trees)** | Bagging Ensemble | 0.9854 | 0.6716 → **0.6643** | 0.7067 | 0.0086% (39) | 0.9994 | 2221.4 | 65.79 MB |
+| **Random Forest (150 trees)** | Bagging Ensemble (Main) | 0.9854 | 0.6716 → **0.6643** | 0.7067 | 0.0086% (39) | 0.9994 | 2221.4 | 65.79 MB |
 | **XGBoost (10-Class)** | Gradient Boosting (Main) | 0.9860 | 0.6684 → **0.6702** | 0.7019 | 0.0040% (18) | 0.9995 | 2133.3 | 9.43 MB |
 
 ## 2. F1 từng lớp trên Held-out Test (Val-Tuned)

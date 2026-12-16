@@ -98,23 +98,23 @@ def test_demo_web_app_endpoints():
         with urlopen(f"{base}/api/overview") as r:
             ov = json.loads(r.read().decode("utf-8"))
             assert len(ov["summary"]) == 6
-        with urlopen(f"{base}/api/presets") as r:
-            pr = json.loads(r.read().decode("utf-8"))
-            assert len(pr["presets"]) == 11
-            vec = pr["presets"][0]["vector"]
-        with urlopen(f"{base}/api/stream?mode=mixed&count=3") as r:
-            st = json.loads(r.read().decode("utf-8"))
-            assert len(st["flows"]) == 3
-        req = Request(
-            f"{base}/api/predict",
-            data=json.dumps({"vector": vec}).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+            assert "ttl_distribution" in ov["evidence"]
+        with urlopen(f"{base}/api/model_detail?key=xgboost") as r:
+            md = json.loads(r.read().decode("utf-8"))
+            assert len(md["report_tuned"]) == 10
+        req = Request(f"{base}/api/simulate_sample", data=b"{}", method="POST")
         with urlopen(req) as r:
-            pred = json.loads(r.read().decode("utf-8"))
-            assert len(pred["models"]) == 6
-            assert len(pred["xgboost_class_probs"]) == 10
+            sim = json.loads(r.read().decode("utf-8"))
+            assert sim["n_rows"] == 1500
+            sim_id = sim["sim_id"]
+        with urlopen(f"{base}/api/sim_progress?sim_id={sim_id}&upto=50&focus_model=xgboost") as r:
+            prog = json.loads(r.read().decode("utf-8"))
+            assert len(prog["rows"]) == 50
+            assert len(prog["per_model"]) == 6
+        with urlopen(f"{base}/api/sim_row?sim_id={sim_id}&idx=1") as r:
+            row = json.loads(r.read().decode("utf-8"))
+            assert len(row["models"]) == 6
+            assert len(row["models"][0]["all_probs"]) == 10
         with urlopen(f"{base}/assets/fig1_overview") as r:
             assert r.status == 200
     finally:

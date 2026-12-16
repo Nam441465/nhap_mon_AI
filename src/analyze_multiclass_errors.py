@@ -32,7 +32,6 @@ from pipeline_utils import (  # noqa: E402
     MULTICLASS_NAMES,
     MULTICLASS_TO_ID,
     RESULTS_MULTICLASS_XGB_DIR,
-    TARGET_ATTACKS,
     load_split_metadata,
 )
 
@@ -206,7 +205,6 @@ def analyze_conflicts_and_upper_bound(
         assert sup == int(df_rep.loc[cname, "Support"]), f"Support mismatch for {cname}"
         ub_rows.append({
             "Class": cname,
-            "Is_Paper_Target": cname in TARGET_ATTACKS,
             "Support": sup,
             "Unavoidable_Errors": unavoidable,
             "Max_Recall_Upper_Bound": round(max_rec, 4),
@@ -262,7 +260,7 @@ def build_error_report(
         "",
         "## 2. Top nhầm lẫn của Mô hình 10 Lớp trên Tập Test (Val-Tuned Multipliers)",
         "",
-        "Tập trung 5 lớp target bài báo (bảng đầy đủ lưu tại `table_top_confusions.csv`):",
+        "Thống kê 3 lớp nhầm lẫn nhiều nhất cho từng lớp (bảng đầy đủ lưu tại `table_top_confusions.csv`):",
         "",
         "| True Class | Support | Top-1 Nhầm sang | Số lượng (% Support) | Top-2 Nhầm sang | Số lượng (% Support) | Top-3 Nhầm sang | Số lượng (% Support) |",
         "|---|---:|---|---:|---|---:|---|---:|",
@@ -279,9 +277,8 @@ def build_error_report(
                 cells.extend([f"`{r['Pred_Class']}`", f"{int(r['Count']):,} ({r['Pct_of_Support']:.2f}%)"])
             else:
                 cells.extend(["—", "—"])
-        mark = " *(Target)*" if cname in TARGET_ATTACKS else ""
         lines.append(
-            f"| `{cname}`{mark} | {sup:,} | {cells[0]} | {cells[1]} | {cells[2]} | {cells[3]} | {cells[4]} | {cells[5]} |"
+            f"| `{cname}` | {sup:,} | {cells[0]} | {cells[1]} | {cells[2]} | {cells[3]} | {cells[4]} | {cells[5]} |"
         )
 
     lines.extend([
@@ -330,9 +327,8 @@ def build_error_report(
         "|---|---:|---:|---:|---:|---:|---:|",
     ])
     for _, r in df_ub.iterrows():
-        mark = " *(Target)*" if bool(r["Is_Paper_Target"]) else ""
         lines.append(
-            f"| `{r['Class']}`{mark} | {int(r['Support']):,} | {int(r['Unavoidable_Errors']):,} | "
+            f"| `{r['Class']}` | {int(r['Support']):,} | {int(r['Unavoidable_Errors']):,} | "
             f"{r['Max_Recall_Upper_Bound']:.4f} | {r['Actual_Recall']:.4f} | **{r['Actual_F1']:.4f}** | "
             f"**{r['Gap']:.4f}** |"
         )

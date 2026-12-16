@@ -219,8 +219,6 @@ class DemoState:
             "label_conflicts": _read_csv_records(xgb_err_dir / "table_label_conflicts_by_class.csv"),
             "top_confusions": _read_csv_records(xgb_err_dir / "table_top_confusions.csv", limit=20),
             "iat_v3": _read_csv_records(xgb_tbl_dir / "table_v3_iat_multiclass_contribution.csv"),
-            "before_after_mixed": _read_csv_records(xgb_tbl_dir / "table_comparison_mixed_478k_before_vs_after.csv"),
-            "ttl_gain_5attacks": _read_csv_records(TTL_EVIDENCE_DIR / "ttl_gain_dominance_5attacks.csv"),
             "ttl_distribution": _read_csv_records(TTL_EVIDENCE_DIR / "ttl_distribution_benign_vs_attack.csv", limit=30),
         }
 
@@ -858,7 +856,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>NF-UNSW-NB15-v3 | Đánh giá 6 mô hình &amp; Mô phỏng CSV</title>
+<title>NHẬP MÔN AI — NF-UNSW-NB15-v3 | Đánh giá 6 mô hình &amp; Mô phỏng CSV</title>
 <style>
   :root {
     --bg: #f5f6f8;
@@ -1332,12 +1330,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <div class="meta-sub">Đã loại IP, Timestamp, MIN/MAX_TTL</div>
       </div>
       <div class="meta-box main-box">
-        <div class="meta-label">Mô hình chính được chọn</div>
+        <div class="meta-label">Mô hình chính 1</div>
         <div class="meta-val">XGBoost (10-Class)</div>
         <div class="meta-sub num">Macro F1 = 0.6702 | Benign FPR = 0.0040%</div>
       </div>
-      <div class="meta-box">
-        <div class="meta-label">Đối chứng mạnh nhất (Baseline)</div>
+      <div class="meta-box main-box">
+        <div class="meta-label">Mô hình chính 2</div>
         <div class="meta-val">Random Forest (150)</div>
         <div class="meta-sub num">Macro F1 = 0.6643 (Tuned) / 0.6716 (Def)</div>
       </div>
@@ -1368,7 +1366,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
               <th>Nhóm thuật toán</th>
               <th class="num-col sortable" onclick="sortSummary('Accuracy')">Accuracy</th>
               <th class="num-col sortable" onclick="sortSummary('Tuned_Macro_F1')">Macro F1 (10 lớp)</th>
-              <th class="num-col sortable" onclick="sortSummary('Tuned_5Target_F1')">5-Target F1</th>
               <th class="num-col sortable" onclick="sortSummary('Macro_OvR_PR_AUC')">OvR PR-AUC</th>
               <th class="num-col sortable" onclick="sortSummary('Benign_False_Alarms')">Benign FPR (Báo giả)</th>
               <th class="num-col sortable" onclick="sortSummary('Derived_Binary_F1')">Binary F1</th>
@@ -1396,8 +1393,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div class="panel">
         <div class="panel-header">
           <div>
-            <h2 class="panel-title">2b. So sánh Macro F1 (10 lớp) vs 5-Target F1 giữa 6 mô hình</h2>
-            <div class="panel-note">Nhóm 5 lớp khó (DoS, Exploits, Backdoor, Analysis, Reconnaissance) quyết định chênh lệch thực tế.</div>
+            <h2 class="panel-title">2b. So sánh Macro F1 (10 lớp) vs Macro OvR PR-AUC giữa 6 mô hình</h2>
+            <div class="panel-note">2 mô hình chính (XGBoost, Random Forest) so sánh trực tiếp với 4 baseline.</div>
           </div>
         </div>
         <div id="chartMacroCompare" class="svg-box"></div>
@@ -1497,17 +1494,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div id="ev-ttl" style="display:none;">
         <div class="grid-2" style="margin-bottom:14px;">
           <div>
-            <div style="font-size:12.5px;font-weight:600;margin-bottom:6px;">Bằng chứng chi phối Gain của MIN_TTL / MAX_TTL (từ thí nghiệm đối chứng)</div>
-            <div class="table-wrap" id="tblTtlGain"></div>
+            <div style="font-size:12.5px;font-weight:600;margin-bottom:6px;">Phân bố giá trị MIN_TTL / MAX_TTL (Benign vs Attack) gây rò rỉ nhãn</div>
+            <div class="table-wrap" id="tblTtlDist"></div>
           </div>
           <div>
-            <div style="font-size:12.5px;font-weight:600;margin-bottom:6px;">Đối chứng trước vs sau khi bỏ phân tách nhị phân (478k luồng hỗn hợp)</div>
-            <div class="table-wrap" id="tblBeforeAfter"></div>
+            <div style="font-size:12.5px;font-weight:600;margin-bottom:6px;">Đóng góp của 8 đặc trưng IAT mới trên NF-UNSW-NB15-v3 (XGBoost Gain)</div>
+            <div class="table-wrap" id="tblIatV3"></div>
           </div>
-        </div>
-        <div>
-          <div style="font-size:12.5px;font-weight:600;margin-bottom:6px;">Đóng góp của 8 đặc trưng IAT mới trên NF-UNSW-NB15-v3 (XGBoost Gain)</div>
-          <div class="table-wrap" id="tblIatV3"></div>
         </div>
       </div>
 
@@ -1793,14 +1786,11 @@ function renderSummaryTable() {
   const minFP = Math.min(...rows.map(r => Number(r.Benign_False_Alarms)));
 
   document.getElementById('benchSummaryBody').innerHTML = rows.map(r => {
-    const isMain = r.Model_Key === 'xgboost';
+    const isMain = r.Model_Key === 'xgboost' || r.Model_Key === 'rf';
     const isActive = r.Model_Key === APP.inspectorKey;
     const f1Cell = APP.summaryMode === 'both'
       ? `${fmtNum(r.Default_Macro_F1)} &rarr; <strong style="${Number(r.Tuned_Macro_F1) === bestTunedF1 ? 'color:var(--primary)' : ''}">${fmtNum(r.Tuned_Macro_F1)}</strong>`
       : `<strong style="${Number(r.Tuned_Macro_F1) === bestTunedF1 ? 'color:var(--primary)' : ''}">${fmtNum(r.Tuned_Macro_F1)}</strong>`;
-    const t5Cell = APP.summaryMode === 'both'
-      ? `${fmtNum(r.Default_5Target_F1)} &rarr; <strong>${fmtNum(r.Tuned_5Target_F1)}</strong>`
-      : `<strong>${fmtNum(r.Tuned_5Target_F1)}</strong>`;
     const fpHighlight = Number(r.Benign_False_Alarms) === minFP ? 'tag-safe' : (Number(r.Benign_False_Alarms) > 500 ? 'tag-atk' : 'tag-neutral');
 
     return `<tr class="clickable ${isMain ? 'row-main' : ''} ${isActive ? 'row-selected' : ''}" onclick="selectInspectorModel('${r.Model_Key}', true)">
@@ -1808,7 +1798,6 @@ function renderSummaryTable() {
       <td style="color:var(--text-sec)">${esc(r.Family)}</td>
       <td class="num-col">${fmtNum(r.Accuracy)}</td>
       <td class="num-col">${f1Cell}</td>
-      <td class="num-col">${t5Cell}</td>
       <td class="num-col">${fmtNum(r.Macro_OvR_PR_AUC)}</td>
       <td class="num-col">${fmtNum(r.Benign_FPR_Pct)}% <span class="tag ${fpHighlight}">${Number(r.Benign_False_Alarms).toLocaleString()}</span></td>
       <td class="num-col">${fmtNum(r.Derived_Binary_F1)}</td>
@@ -1882,17 +1871,17 @@ function renderMacroCompareChart() {
   }
   rows.forEach((r, i) => {
     const y0 = pad.t + i * rowH + 4;
-    const isMain = r.Model_Key === 'xgboost';
+    const isMain = r.Model_Key === 'xgboost' || r.Model_Key === 'rf';
     const w1 = (Number(r.Tuned_Macro_F1) / 0.8) * barAreaW;
-    const w2 = (Number(r.Tuned_5Target_F1) / 0.8) * barAreaW;
+    const w2 = (Number(r.Macro_OvR_PR_AUC) / 0.8) * barAreaW;
     svg += `<text x="${pad.l - 8}" y="${y0 + 11}" text-anchor="end" font-size="11" font-weight="${isMain ? '700' : '500'}" fill="${isMain ? '#1f4e9e' : '#1b1f24'}">${esc(r.Model.split(' (')[0])}</text>`;
     svg += `<rect x="${pad.l}" y="${y0}" width="${w1}" height="10" rx="2" fill="${isMain ? '#1f4e9e' : '#5c78a8'}" />`;
     svg += `<text x="${pad.l + w1 + 5}" y="${y0 + 9}" font-size="10" fill="#1b1f24">${fmtNum(r.Tuned_Macro_F1)}</text>`;
     svg += `<rect x="${pad.l}" y="${y0 + 12}" width="${w2}" height="8" rx="2" fill="#9fb6d8" />`;
-    svg += `<text x="${pad.l + w2 + 5}" y="${y0 + 20}" font-size="9.5" fill="#57606a">${fmtNum(r.Tuned_5Target_F1)}</text>`;
+    svg += `<text x="${pad.l + w2 + 5}" y="${y0 + 20}" font-size="9.5" fill="#57606a">${fmtNum(r.Macro_OvR_PR_AUC)}</text>`;
   });
   svg += `<rect x="${pad.l}" y="${H - 14}" width="10" height="8" rx="1" fill="#1f4e9e" /><text x="${pad.l + 14}" y="${H - 6}" font-size="10.5" fill="#374151">Macro F1 (10 lớp)</text>`;
-  svg += `<rect x="${pad.l + 130}" y="${H - 14}" width="10" height="8" rx="1" fill="#9fb6d8" /><text x="${pad.l + 144}" y="${H - 6}" font-size="10.5" fill="#374151">5-Target F1</text>`;
+  svg += `<rect x="${pad.l + 130}" y="${H - 14}" width="10" height="8" rx="1" fill="#9fb6d8" /><text x="${pad.l + 144}" y="${H - 6}" font-size="10.5" fill="#374151">Macro OvR PR-AUC</text>`;
   svg += `</svg>`;
   document.getElementById('chartMacroCompare').innerHTML = svg;
 }
@@ -1989,7 +1978,7 @@ function renderModelInspector(detail) {
   document.getElementById('inspectorCrWrap').innerHTML = `<table>
     <thead><tr><th>Lớp</th><th class="num-col">Support</th><th class="num-col">Precision</th><th class="num-col">Recall</th><th class="num-col">F1</th><th class="num-col">PR-AUC</th><th class="num-col">TP / FP / FN</th></tr></thead>
     <tbody>${crRows.map(r => `<tr>
-      <td><strong>${esc(r.Class)}</strong> ${r.Is_Paper_Target ? '<span class="tag tag-neutral">5-Target</span>' : ''}</td>
+      <td><strong>${esc(r.Class)}</strong></td>
       <td class="num-col">${Number(r.Support).toLocaleString()}</td>
       <td class="num-col">${fmtNum(r.Precision)}</td>
       <td class="num-col">${fmtNum(r.Recall)}</td>
@@ -2069,8 +2058,7 @@ function renderEvidenceTables() {
   renderSimpleTable('tblUpperBound', ev.upper_bound);
   renderSimpleTable('tblConflicts', ev.label_conflicts);
   renderSimpleTable('tblTopConfusions', ev.top_confusions);
-  renderSimpleTable('tblTtlGain', ev.ttl_gain_5attacks);
-  renderSimpleTable('tblBeforeAfter', ev.before_after_mixed);
+  renderSimpleTable('tblTtlDist', ev.ttl_distribution);
   renderSimpleTable('tblIatV3', ev.iat_v3);
 }
 

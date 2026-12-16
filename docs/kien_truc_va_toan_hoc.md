@@ -18,14 +18,12 @@ Tài liệu tổng hợp phục vụ báo cáo, slide thuyết trình và quay v
 
 ---
 
-## 2. Nghiên cứu Tương đương (Related Work)
+## 2. Nguồn gốc Bộ dữ liệu & Cách tiếp cận của Nhóm
 
-| Hướng nghiên cứu / Công trình | Dữ liệu & Phạm vi | Cách tiếp cận chính | Hạn chế & Điểm cải tiến của nhóm |
+| Nguồn / Thành phần | Dữ liệu & Phạm vi | Đặc điểm / Cách tiếp cận | Xử lý & Đóng góp của nhóm |
 |---|---|---|---|
-| **Moustafa & Slay (2015)** — Bộ `UNSW-NB15` gốc | PCAP + Argus/Bro-IDS (`49` đặc trưng gói/dòng) | Benchmark cây quyết định, Naive Bayes, ANN, Logistic Regression | Phụ thuộc đặc trưng riêng của Argus/Bro, chưa chuẩn hóa theo lược đồ NetFlow thống nhất. |
-| **Sarhan et al. (2021–2023)** — Họ `NF-UNSW-NB15` (v1/v2/v3) | Chuyển đổi sang chuẩn NetFlow v9 (`55` cột ở v3, bổ sung 8 cột IAT) | Chuẩn hóa tập đặc trưng NetFlow giữa nhiều bộ dữ liệu IDS | Trong dữ liệu thô v3 còn `122,493` luồng `dur=0` gây `NaN`/`Inf` ở cột tốc độ byte và còn trùng lặp/rò rỉ TTL lab. |
-| **Pospíchal et al. (MDPI Information, 2026)** | `NF-UNSW-NB15` với bài toán tách nhị phân từng loại tấn công | Dùng Random Forest + rút gọn mẫu `Benign` theo tỷ lệ bài báo | Tách từng bài toán nhị phân riêng lẻ dễ gặp sụt giảm khi triển khai trên luồng hỗn hợp 10 lớp ngoài thực tế. |
-| **Nghiên cứu của nhóm (Nhập môn AI)** | **100% tập sạch `NF-UNSW-NB15-v3`** (`2,139,422` luồng × `47` features) | **Phân loại đồng thời 10 lớp**; đối sánh **6 mô hình** (`GNB`, `LogReg`, `MLP`, `DT`, `RF`, `XGBoost`) | (1) Chứng minh thực nghiệm & loại bỏ `MIN_TTL`/`MAX_TTL`; (2) Khôi phục `122,493` luồng `dur=0` không xóa dòng; (3) Chia Group-Aware hash `0%` overlap; (4) Đánh giá toàn diện 10 lớp + nhị phân suy ra. |
+| **Sarhan et al. (UQ NIDS Datasets)** — Bộ `NF-UNSW-NB15-v3` | Chuẩn hóa từ kịch bản `UNSW-NB15` sang NetFlow v9 (`2,365,424` luồng × `55` cột, gồm 8 cột IAT mới) | Chuẩn hóa tên trường NetFlow giữa các bộ dữ liệu NIDS; gồm 1 lớp `Benign` và 9 họ tấn công | Là bộ dữ liệu đầu vào duy nhất của dự án. Trong bản thô còn `122,493` luồng `dur=0` gây `NaN`/`Inf`, trùng lặp liên tập và 6 cột rò rỉ hạ tầng lab. |
+| **Hệ thống tự xây dựng của nhóm (Nhập môn AI)** | **100% tập sạch `NF-UNSW-NB15-v3`** (`2,139,422` luồng × `47` features) | **Phân loại đồng thời 10 lớp** từ mã nguồn và thư viện chuẩn ML (`xgboost`, `scikit-learn`); so sánh **2 mô hình chính** (`XGBoost`, `Random Forest`) với **4 baseline** (`GaussianNB`, `LogReg`, `MLP`, `Decision Tree`) | (1) Kiểm toán thực nghiệm và loại bỏ `IP`, `Timestamp`, `MIN_TTL`/`MAX_TTL`; (2) Khôi phục `122,493` luồng `dur=0` bằng `dur_safe = max(dur, 1.0)` không xóa dòng; (3) Chia Group-Aware Stratified `0%` overlap; (4) Đánh giá công bằng 10 lớp + nhị phân suy ra. |
 
 ---
 
@@ -51,7 +49,7 @@ trong đó $K=10$ và $N_c$ là số mẫu của lớp $c$ trong tập huấn lu
 
 ## 4. Kiến trúc AI & Công thức Toán học của 6 Mô hình
 
-### 4.1. Mô hình chính — XGBoost Đa lớp (`multi:softprob`)
+### 4.1. Mô hình chính 1 — XGBoost Đa lớp (`multi:softprob`)
 - **Kiến trúc (`src/train_multiclass_xgb.py`):** Học tăng cường độ dốc (Gradient Boosted Decision Trees) gồm $T = 203$ vòng lặp (`max_depth=10`, `min_child_weight=5`, `learning_rate` $\eta = 0.08$, `subsample=0.8`, `colsample_bytree=0.8`, `reg_lambda` $\lambda = 1.0$, `weight_mode='sqrt_balanced'`, chọn qua 3-fold Stratified CV).
 - **Dự đoán xác suất đa lớp (Softmax):** Với mỗi mẫu $x_i$, mô hình duy trì $K=10$ hàm điểm thô $z_{i,c}^{(T)} = \sum_{t=1}^{T} \eta f_{t,c}(x_i)$:
   $$P(y_i = c \mid x_i) = \frac{\exp\big(z_{i,c}^{(T)}\big)}{\sum_{k=0}^{K-1} \exp\big(z_{i,k}^{(T)}\big)}$$
@@ -62,7 +60,7 @@ trong đó $K=10$ và $N_c$ là số mẫu của lớp $c$ trong tập huấn lu
   $$v_{c,j}^* = -\frac{G_j}{H_j + \lambda}, \qquad \text{Gain} = \frac{1}{2}\left[\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda}\right] - \gamma$$
   với $G_j = \sum_{i \in I_j} \tilde{w}_i g_{i,c}$ và $H_j = \sum_{i \in I_j} \tilde{w}_i h_{i,c}$ (ràng buộc `min_child_weight`: $H_L, H_R \ge 5$).
 
-### 4.2. Bagging Baseline — Random Forest 10 lớp (`src/train_multiclass_rf.py`)
+### 4.2. Mô hình chính 2 — Random Forest 10 lớp (`src/train_multiclass_rf.py`)
 - **Kiến trúc:** Tập hợp $B = 150$ cây quyết định độc lập (`max_depth=20`, `min_samples_leaf=2`, `max_features='sqrt'`, `weight_mode='sqrt_balanced'`).
 - **Tách nút bằng độ bất thuần Gini có trọng số:** Tại mỗi nút chỉ xét ngẫu nhiên $m = \lfloor\sqrt{47}\rfloor = 6$ đặc trưng; với tỷ lệ trọng số lớp $p_c = \frac{\sum_{i \in S, y_i = c} \tilde{w}_i}{\sum_{i \in S} \tilde{w}_i}$:
   $$\text{Gini}(S) = 1 - \sum_{c=0}^{K-1} p_c^2$$
@@ -100,9 +98,9 @@ trong đó $K=10$ và $N_c$ là số mẫu của lớp $c$ trong tập huấn lu
    $$p_{\text{attack}}(x) = 1 - \hat{P}(y = 0 \mid x), \qquad \hat{y}_{\text{bin}}(x) = \mathbb{I}\big(p_{\text{attack}}(x) \ge \theta^*\big)$$
    với $\theta^*$ chọn trên `val` ($\theta^* = 0.880$ cho XGBoost → đạt `F1 = 0.9995`).
 3. **Các chỉ số đánh giá chính:**
-   - **Macro F1 (10 lớp):** $\text{Macro-F1} = \frac{1}{10}\sum_{c=0}^{9} \frac{2\,\text{TP}_c}{2\,\text{TP}_c + \text{FP}_c + \text{FN}_c}$ (nhạy với lớp hiếm như `Worms`, `Analysis`, `Backdoor`).
-   - **5-Target Macro F1:** trung bình F1 trên 5 lớp mục tiêu chuẩn (`DoS`, `Exploits`, `Backdoor`, `Analysis`, `Reconnaissance`).
+   - **Macro F1 (10 lớp):** $\text{Macro-F1} = \frac{1}{10}\sum_{c=0}^{9} \frac{2\,\text{TP}_c}{2\,\text{TP}_c + \text{FP}_c + \text{FN}_c}$ (đối xử bình đẳng cả lớp hiếm như `Worms`, `Analysis`, `Backdoor`).
    - **Macro OvR PR-AUC:** trung bình diện tích dưới đường cong Precision–Recall One-vs-Rest trên 10 lớp.
+   - **Benign FPR:** tỷ lệ cảnh báo giả trên lưu lượng sạch (`FP_Benign / N_Benign`).
 
 ---
 
@@ -113,7 +111,7 @@ trong đó $K=10$ và $N_c$ là số mẫu của lớp $c$ trong tập huấn lu
   python src/demo_case_study.py
   ```
 - **Gợi ý chia phần cho 4 thành viên khi thuyết trình / quay video:**
-  1. **Thành viên 1 — Bài toán & Nghiên cứu tương đương:** Giới thiệu bối cảnh SOC/NIDS, 10 lớp của `NF-UNSW-NB15-v3`, mất cân bằng lớp và so sánh với các nghiên cứu trước.
-  2. **Thành viên 2 — Tiền xử lý dữ liệu & Kiểm toán TTL:** Trình bày 47 đặc trưng sạch, sửa `122,493` luồng `dur=0`, chia Group-Aware `0%` overlap và bằng chứng loại bỏ `MIN_TTL`/`MAX_TTL`.
-  3. **Thành viên 3 — Kiến trúc AI & Công thức Toán học:** Giải thích trọng số `sqrt_balanced`, công thức hàm mục tiêu + Gain của XGBoost, nguyên lý 4 baseline + Random Forest, và bước `val_multipliers` + `1 - P(Benign)`.
+  1. **Thành viên 1 — Bài toán & Dữ liệu gốc:** Giới thiệu bối cảnh SOC/NIDS, nguồn `NF-UNSW-NB15-v3` (`10` lớp), mất cân bằng lớp và mục tiêu đối sánh `2` mô hình chính với `4` baseline.
+  2. **Thành viên 2 — Tiền xử lý dữ liệu & Kiểm toán rò rỉ:** Trình bày 47 đặc trưng sạch, sửa `122,493` luồng `dur=0`, chia Group-Aware `0%` overlap và bằng chứng loại bỏ `IP`, `Timestamp`, `MIN_TTL`/`MAX_TTL`.
+  3. **Thành viên 3 — Kiến trúc AI & Công thức Toán học:** Giải thích trọng số `sqrt_balanced`, công thức hàm mục tiêu + Gain của `XGBoost`, nguyên lý `Random Forest` và `4` baseline (`GaussianNB`, `LogReg`, `Decision Tree`, `MLP`), cùng bước `val_multipliers` + `1 - P(Benign)`.
   4. **Thành viên 4 — Thực nghiệm, Phân tích lỗi & Live Demo:** Trình bày bảng so sánh 6 mô hình, giải thích ca chồng lấn (`DoS`/`Backdoor` vs `Exploits`/`Fuzzers`), rồi chạy trực tiếp `src/demo_case_study.py` và `pytest` ngay trên màn hình.
