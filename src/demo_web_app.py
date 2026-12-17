@@ -44,6 +44,7 @@ from pipeline_utils import (  # noqa: E402
     FULL_DEDUP_DIR,
     MULTICLASS_NAMES,
     MULTICLASS_TO_ID,
+    PROJECT_ROOT,
     RANDOM_STATE,
     RESULTS_COMPARISON_DIR,
     RESULTS_MODELS_DIR,
@@ -53,6 +54,19 @@ from pipeline_utils import (  # noqa: E402
 
 RESULTS_DIR = RESULTS_MODELS_DIR.parent
 TTL_EVIDENCE_DIR = RESULTS_DIR / "ttl_leakage_evidence"
+DEMO_CSV_DIR = PROJECT_ROOT / "demo_csv"
+
+DEMO_CSV_LABELS = {
+    "01_test_hon_hop_5000_co_nhan.csv": "01 · Hỗn hợp 5,000 luồng (có nhãn)",
+    "02_test_hon_hop_5000_khong_nhan.csv": "02 · Hỗn hợp 5,000 luồng (không nhãn)",
+    "03_test_10_lop_can_bang_1835_co_nhan.csv": "03 · Cân bằng 10 lớp — 1,835 luồng (có nhãn)",
+    "04_test_tan_cong_hiem_1000_co_nhan.csv": "04 · Tấn công hiếm — 1,000 luồng (có nhãn)",
+    "05_test_benign_sach_5000_co_nhan.csv": "05 · Chỉ Benign sạch — 5,000 luồng (có nhãn)",
+    "06_test_hon_hop_50000_co_nhan.csv": "06 · Hỗn hợp lớn 50,000 luồng (có nhãn)",
+    "07_test_hon_hop_50000_khong_nhan.csv": "07 · Hỗn hợp lớn 50,000 luồng (không nhãn)",
+    "08_test_hon_hop_100000_co_nhan.csv": "08 · Hỗn hợp rất lớn 100,000 luồng (có nhãn)",
+    "09_test_toan_bo_tan_cong_50000_co_nhan.csv": "09 · Toàn bộ 25,712 tấn công + Benign — 50,000 luồng",
+}
 
 MODEL_SPECS = [
     ("xgboost", "XGBoost (10-Class)"),
@@ -224,6 +238,7 @@ class DemoState:
 
         # Build canonical 47-feature hash index across NF-UNSW-NB15-v3 splits + sample 1,500 Held-out rows
         self.sample_df, self.hash_keys, self.hash_labels = self._build_sample_and_hash_index(data_dir)
+        self.sample_csvs = self._scan_demo_csvs()
 
         # Thread-safe simulation buffer cache (keep most recent 2 uploaded/sampled runs)
         self._lock = threading.Lock()
@@ -231,6 +246,31 @@ class DemoState:
         self.sim_order: list[str] = []
 
         self.load_sec = round(time.perf_counter() - t0, 2)
+
+    def _scan_demo_csvs(self) -> list[dict[str, Any]]:
+        """List curated real Held-out Test CSV scenarios under demo_csv/."""
+        items: list[dict[str, Any]] = []
+        if DEMO_CSV_DIR.is_dir():
+            for p in sorted(DEMO_CSV_DIR.glob("*.csv")):
+                sz_mb = p.stat().st_size / (1024 * 1024)
+                sz_txt = f"{sz_mb:.1f} MB" if sz_mb >= 1.0 else f"{p.stat().st_size / 1024:.0f} KB"
+                base_lbl = DEMO_CSV_LABELS.get(p.name, p.name)
+                items.append({
+                    "file": p.name,
+                    "label": f"{base_lbl} [{sz_txt}]",
+                    "size_bytes": int(p.stat().st_size),
+                })
+        return items
+
+    def resolve_demo_csv(self, filename: str) -> Path:
+        """Safely resolve a sample CSV inside DEMO_CSV_DIR."""
+        if not filename or "/" in filename or "\\" in filename:
+            raise FileNotFoundError("Tên tệp mẫu không hợp lệ.")
+        base = DEMO_CSV_DIR.resolve()
+        target = (base / filename).resolve()
+        if target.parent != base or target.suffix.lower() != ".csv" or not target.is_file():
+            raise FileNotFoundError(f"Không tìm thấy tệp CSV mẫu: {filename}")
+        return target
 
     def _build_sample_and_hash_index(self, data_dir: Path) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
         """Build 1,500-row sample df from heldout_test and a ~19 MB sorted hash index over clean v3."""
@@ -1526,9 +1566,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
         </div>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <button class="btn" onclick="loadSampleSimulation('mixed')">Chạy thử mẫu Held-out (1,500 dòng)</button>
-          <button class="btn" onclick="downloadSampleCsv('with_label')">Tải CSV mẫu (có nhãn)</button>
-          <button class="btn" onclick="downloadSampleCsv('no_label')">Tải CSV mẫu (không nhãn)</button>
+          <select id="sampleCsvSelect" style="max-width:340px;"></select>
+          <button class="btn" onclick="downloadSelectedSampleCsv()">Tải CSV mẫu</button>
+          <button class="btn" onclick="runSelectedSampleCsv()">Chạy luôn mẫu này</button>
+          <button class="btn" onclick="loadSampleSimulation('mixed')">Chạy nhanh 1,500 dòng</button>
         </div>
       </div>
 
@@ -1547,6 +1588,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
               <option value="100" selected>100 dòng/bước</option>
               <option value="500">500 dòng/bước</option>
               <option value="2000">2,000 dòng/bước</option>
+              <option value="5000">5,000 dòng/bước</option>
             </select>
           </label>
         </div>
@@ -1743,6 +1785,16 @@ async function initApp() {
   sel.innerHTML = APP.overview.models.map(m =>
     `<option value="${m.key}" ${m.key === 'xgboost' ? 'selected' : ''}>${esc(m.label)}${m.key === 'xgboost' ? ' (Mô hình chính)' : ''}</option>`
   ).join('');
+
+  const csvSel = document.getElementById('sampleCsvSelect');
+  const csvList = APP.overview.sample_csvs || [];
+  if (csvList.length > 0) {
+    csvSel.innerHTML = csvList.map((c, idx) =>
+      `<option value="${esc(c.file)}" ${idx === 0 ? 'selected' : ''}>${esc(c.label)}</option>`
+    ).join('');
+  } else {
+    csvSel.innerHTML = '<option value="with_label">Mẫu 1,500 luồng (có nhãn)</option><option value="no_label">Mẫu 1,500 luồng (không nhãn)</option>';
+  }
 
   renderSummaryTable();
   renderTradeoffChart();
@@ -2086,6 +2138,34 @@ function showCsvError(msg) {
 
 function downloadSampleCsv(kind) {
   window.location.href = `/api/download_sample_csv?kind=${encodeURIComponent(kind)}`;
+}
+
+function downloadSelectedSampleCsv() {
+  const val = document.getElementById('sampleCsvSelect').value;
+  if (val === 'with_label' || val === 'no_label') {
+    downloadSampleCsv(val);
+    return;
+  }
+  window.location.href = `/api/download_sample_csv?file=${encodeURIComponent(val)}`;
+}
+
+async function runSelectedSampleCsv() {
+  const val = document.getElementById('sampleCsvSelect').value;
+  if (!val || val === 'with_label' || val === 'no_label') {
+    return loadSampleSimulation('mixed');
+  }
+  showCsvError('');
+  stopTimer();
+  document.getElementById('statusBadge').textContent = `Đang nạp và chấm mẫu (${val})...`;
+  try {
+    const res = await fetch(`/api/simulate_sample?file=${encodeURIComponent(val)}`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Lỗi nạp tập mẫu');
+    await activateSimulation(data);
+  } catch (err) {
+    showCsvError(err.message);
+    document.getElementById('statusBadge').textContent = `Lỗi nạp CSV`;
+  }
 }
 
 async function handleFilePicked(file) {
@@ -2669,6 +2749,7 @@ def make_handler(state: DemoState) -> type[BaseHTTPRequestHandler]:
                     "summary": state.summary_rows,
                     "per_class": state.per_class_rows,
                     "evidence": state.scientific_evidence,
+                    "sample_csvs": state.sample_csvs,
                 })
                 return
 
@@ -2682,10 +2763,20 @@ def make_handler(state: DemoState) -> type[BaseHTTPRequestHandler]:
                 return
 
             if path == "/api/download_sample_csv":
-                kind = qs.get("kind", ["with_label"])[0]
-                df_out = state.sample_df if kind == "with_label" else state.sample_df[state.feature_cols]
-                fname = f"nf_unsw_nb15_v3_sample_{'labeled' if kind == 'with_label' else 'unlabeled'}_1500.csv"
-                raw = df_out.to_csv(index=False).encode("utf-8")
+                req_file = qs.get("file", [""])[0]
+                if req_file:
+                    try:
+                        fpath = state.resolve_demo_csv(req_file)
+                    except FileNotFoundError as exc:
+                        self._send_json({"error": str(exc)}, status=HTTPStatus.NOT_FOUND)
+                        return
+                    raw = fpath.read_bytes()
+                    fname = fpath.name
+                else:
+                    kind = qs.get("kind", ["with_label"])[0]
+                    df_out = state.sample_df if kind == "with_label" else state.sample_df[state.feature_cols]
+                    fname = f"nf_unsw_nb15_v3_sample_{'labeled' if kind == 'with_label' else 'unlabeled'}_1500.csv"
+                    raw = df_out.to_csv(index=False).encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/csv; charset=utf-8")
                 self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
@@ -2748,6 +2839,18 @@ def make_handler(state: DemoState) -> type[BaseHTTPRequestHandler]:
                 return
 
             if parsed.path == "/api/simulate_sample":
+                req_file = qs.get("file", [""])[0]
+                if req_file:
+                    try:
+                        fpath = state.resolve_demo_csv(req_file)
+                        df, schema_info = state.parse_and_clean_csv(fpath.read_bytes())
+                        res = state.run_batch_simulation(df, fpath.name, schema_info)
+                        self._send_json(res)
+                    except FileNotFoundError as exc:
+                        self._send_json({"error": str(exc)}, status=HTTPStatus.NOT_FOUND)
+                    except Exception as exc:
+                        self._send_json({"error": f"Không thể xử lý CSV mẫu: {exc}"}, status=HTTPStatus.BAD_REQUEST)
+                    return
                 schema_info = {
                     "raw_leakage_dropped": [],
                     "repaired_dur0_rows": 0,

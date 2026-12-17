@@ -16,3 +16,6 @@ data/processed/**/*.parquet
 # Large serialized models & probability arrays
 results/**/*.joblib
 results/**/*.npy
+
+# Local demo video (>100 MB GitHub file limit)
+video_demo.mp4
