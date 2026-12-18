@@ -805,7 +805,7 @@ def build_multiclass_tables_and_plots(
         "",
         "| Chế độ quyết định | Accuracy | **Macro F1 (10 lớp)** | Weighted F1 | Benign FPR | Macro OvR PR-AUC |",
         "|---|---:|---:|---:|---:|---:|",
-        f"| Default `argmax P(c|x)` | {sd['accuracy']:.4f} | **{sd['macro_f1_10class']:.4f}** | {sd['weighted_f1_10class']:.4f} | {sd['benign_fpr_pct']:.4f}% | {sd['macro_ovr_pr_auc']:.4f} |",
+        f"| Default `argmax P(c\\|x)` | {sd['accuracy']:.4f} | **{sd['macro_f1_10class']:.4f}** | {sd['weighted_f1_10class']:.4f} | {sd['benign_fpr_pct']:.4f}% | {sd['macro_ovr_pr_auc']:.4f} |",
         f"| Val-Tuned Multipliers | {st['accuracy']:.4f} | **{st['macro_f1_10class']:.4f}** | {st['weighted_f1_10class']:.4f} | {st['benign_fpr_pct']:.4f}% | {st['macro_ovr_pr_auc']:.4f} |",
         "",
         f"- **Phát hiện xâm nhập nhị phân suy ra (`Benign` vs `Any Attack`, ngưỡng `val={db['val_threshold']:.3f}`):** `Precision={db['precision']:.4f}`, `Recall={db['recall']:.4f}`, **`F1={db['f1']:.4f}`**, `PR-AUC={db['pr_auc']:.4f}` (`FP={db['FP']}`, `FN={db['FN']}`).",

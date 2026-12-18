@@ -1,4 +1,4 @@
-# Nhập môn AI — Đặt Bài toán, Nghiên cứu Tương đương, Kiến trúc AI & Công thức Toán học
+# Nhập môn AI — Đặt Bài toán, Nguồn Dữ liệu, Kiến trúc AI & Công thức Toán học
 
 Tài liệu tổng hợp phục vụ báo cáo, slide thuyết trình và quay video demo cho dự án **Phát hiện Xâm nhập Mạng Đa lớp (10 lớp) trên bộ dữ liệu `NF-UNSW-NB15-v3`**. Mọi công thức và siêu tham số dưới đây khớp 100% với mã nguồn thực thi trong `src/`.
 
@@ -22,7 +22,7 @@ Tài liệu tổng hợp phục vụ báo cáo, slide thuyết trình và quay v
 
 | Nguồn / Thành phần | Dữ liệu & Phạm vi | Đặc điểm / Cách tiếp cận | Xử lý & Đóng góp của nhóm |
 |---|---|---|---|
-| **Sarhan et al. (UQ NIDS Datasets)** — Bộ `NF-UNSW-NB15-v3` | Chuẩn hóa từ kịch bản `UNSW-NB15` sang NetFlow v9 (`2,365,424` luồng × `55` cột, gồm 8 cột IAT mới) | Chuẩn hóa tên trường NetFlow giữa các bộ dữ liệu NIDS; gồm 1 lớp `Benign` và 9 họ tấn công | Là bộ dữ liệu đầu vào duy nhất của dự án. Trong bản thô còn `122,493` luồng `dur=0` gây `NaN`/`Inf`, trùng lặp liên tập và 6 cột rò rỉ hạ tầng lab. |
+| **Bộ dữ liệu đầu vào `NF-UNSW-NB15-v3`** (`data/raw/NF-UNSW-NB15-v3.csv`) | Dữ liệu NetFlow (`2,365,424` luồng × `55` cột, gồm 8 cột IAT mới) | Bao gồm 1 lớp `Benign` và 9 họ tấn công (`Exploits`, `Fuzzers`, `Reconnaissance`, `Generic`, `DoS`, `Backdoor`, `Shellcode`, `Analysis`, `Worms`) | Là bộ dữ liệu đầu vào duy nhất của dự án (tự xây dựng trực tiếp từ tệp CSV thô, không tham khảo bài báo). Trong bản thô còn `122,493` luồng `dur=0` gây `NaN`/`Inf`, trùng lặp liên tập và 6 cột rò rỉ hạ tầng lab. |
 | **Hệ thống tự xây dựng của nhóm (Nhập môn AI)** | **100% tập sạch `NF-UNSW-NB15-v3`** (`2,139,422` luồng × `47` features) | **Phân loại đồng thời 10 lớp** từ mã nguồn và thư viện chuẩn ML (`xgboost`, `scikit-learn`); so sánh **2 mô hình chính** (`XGBoost`, `Random Forest`) với **4 baseline** (`GaussianNB`, `LogReg`, `MLP`, `Decision Tree`) | (1) Kiểm toán thực nghiệm và loại bỏ `IP`, `Timestamp`, `MIN_TTL`/`MAX_TTL`; (2) Khôi phục `122,493` luồng `dur=0` bằng `dur_safe = max(dur, 1.0)` không xóa dòng; (3) Chia Group-Aware Stratified `0%` overlap; (4) Đánh giá công bằng 10 lớp + nhị phân suy ra. |
 
 ---

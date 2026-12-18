@@ -8,7 +8,7 @@
 
 | Chế độ quyết định | Accuracy | **Macro F1 (10 lớp)** | Weighted F1 | Benign FPR | Macro OvR PR-AUC |
 |---|---:|---:|---:|---:|---:|
-| Default `argmax P(c|x)` | 0.9859 | **0.6684** | 0.9856 | 0.0040% | 0.7019 |
+| Default `argmax P(c\|x)` | 0.9859 | **0.6684** | 0.9856 | 0.0040% | 0.7019 |
 | Val-Tuned Multipliers | 0.9860 | **0.6702** | 0.9857 | 0.0040% | 0.7019 |
 
 - **Phát hiện xâm nhập nhị phân suy ra (`Benign` vs `Any Attack`, ngưỡng `val=0.880`):** `Precision=0.9994`, `Recall=0.9997`, **`F1=0.9995`**, `PR-AUC=1.0000` (`FP=16`, `FN=8`).
